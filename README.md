@@ -1,0 +1,123 @@
+# Jornada 42h
+
+Descubra seu horário de saída em segundos na jornada de **42 horas semanais**.
+Funciona inteiramente no navegador: **sem backend, sem login, sem envio de dados**. Tudo fica salvo no próprio dispositivo (IndexedDB) e o app funciona **offline** (PWA).
+
+> **Regra principal:** `SAÍDA = ENTRADA + 09:24` (8h24 de jornada efetiva + 1h de intervalo).
+> Entrada permitida de **07:00 a 08:30**, de segunda a sexta-feira. Exemplo: 07:42 → 17:06.
+
+---
+
+## Funcionalidades
+
+Quatro áreas, nada além disso:
+
+| Área | O que faz |
+| --- | --- |
+| **Início** | Saudação, resumo (jornada diária 8h24 · intervalo 1h · semanal 42h), campo de entrada com a **saída prevista em destaque** e as últimas consultas. |
+| **Tabela** | As 91 entradas de 07:00 a 08:30 com a saída de cada uma. Pesquisa e botão de copiar. |
+| **Histórico** | Consultas salvas (data, entrada, saída prevista), com exclusão. |
+| **Configurações** | Nome, tema claro/escuro, exportação em JSON e limpeza dos dados (com confirmação). |
+
+**Consultas são salvas automaticamente** no histórico: ao pressionar Enter, ao tocar numa consulta recente ou após ~1 segundo sem alterar o horário. A mesma entrada consultada no mesmo dia não duplica — o registro volta ao topo.
+
+Atalhos no campo de horário: digite só os números (`742` → `07:42`), use **↑/↓** para ±1 minuto ou os botões 07:00 · 07:30 · 08:00 · 08:30.
+
+## Como instalar
+
+Requisitos: **Node.js 18+** (só para servir os arquivos e rodar os testes; a aplicação em si não tem build).
+
+```bash
+cd jornada-42h
+npm install            # ferramentas de desenvolvimento (Playwright e Lucide)
+```
+
+> O app não tem dependências em tempo de execução; `npm install` só traz as ferramentas de teste e de geração de ícones.
+
+## Como executar
+
+```bash
+npm start              # http://localhost:4173
+```
+
+Qualquer servidor estático serve (ex.: `python3 -m http.server`). É preciso usar `http://localhost` ou `https://` — abrir o `index.html` direto (`file://`) não permite Service Worker nem módulos ES.
+
+Publicado em https://jornada-42h.vercel.app (`vercel deploy --prod`). Serve em qualquer hospedagem estática: `index.html`, `manifest.json`, `service-worker.js`, `css/`, `src/`, `assets/`.
+
+### Instalar como app (PWA)
+
+- **Chrome/Edge (desktop/Android):** ícone “Instalar” na barra de endereço ou menu ⋮ → *Instalar Jornada 42h*.
+- **Safari (iOS):** Compartilhar → *Adicionar à Tela de Início*.
+
+## Como utilizar
+
+Abra o app e digite seu horário de entrada. A saída prevista aparece na hora. Pronto.
+
+---
+
+## Como funciona o IndexedDB
+
+Banco **`Jornada42hDB`**, versão **2**, criado automaticamente no primeiro acesso (`src/database/db.js`).
+
+| Store | Conteúdo |
+| --- | --- |
+| `users` | Perfil: nome |
+| `history` | Consultas: `id`, `date` (AAAA-MM-DD), `entry`, `exit`, `createdAt` (ISO UTC). Índice único `[date, entry]` evita duplicidade |
+| `settings` | Tema (`light` / `dark`) |
+
+**Migração da versão 1:** quem já usava a versão anterior não perde nada. Ao abrir a nova versão, as jornadas registradas e os favoritos viram consultas no histórico (data, entrada e saída prevista); nome e tema são mantidos. Os stores antigos (`journeys`, `favorites`) são removidos em seguida.
+
+O `localStorage` guarda só uma cópia do tema, para a página não "piscar" ao abrir.
+
+> ⚠️ Os dados ficam **somente neste navegador e neste dispositivo**. Exporte um backup antes de limpar o navegador ou trocar de aparelho.
+
+## Backup
+
+**Configurações → Exportar dados (JSON)** baixa `jornada-42h-backup-AAAA-MM-DD.json`:
+
+```json
+{ "app": "Jornada 42h", "schemaVersion": 2, "database": "Jornada42hDB", "exportedAt": "…",
+  "data": { "users": [], "history": [], "settings": [] } }
+```
+
+## Offline
+
+Depois do primeiro carregamento, o Service Worker guarda todos os arquivos e o app funciona sem internet (inclusive salvando consultas). Ao publicar uma nova versão, incremente `CACHE_VERSION` em `service-worker.js`.
+
+---
+
+## Testes
+
+```bash
+npm test               # unitários + E2E
+npm run test:unit      # node:test — regras, validação, backup, cache offline
+npm run test:e2e       # Playwright (Chromium real) — UI, IndexedDB, migração v1→v2, persistência, offline
+```
+
+Sem o Chromium do Playwright instalado: `npx playwright install chromium` ou `PW_CHROMIUM_PATH=/caminho/do/chrome npm run test:e2e`.
+
+## Estrutura
+
+```
+jornada-42h/
+├── index.html · manifest.json · service-worker.js · vercel.json
+├── css/app.css              # todos os estilos
+├── assets/icons/            # ícones do app
+├── src/
+│   ├── app.js · router.js · theme-boot.js
+│   ├── core/                # regras puras: calculations.js, validation.js
+│   ├── database/            # db.js + users/history/settings Repository.js
+│   ├── services/            # backup.js, theme.js
+│   ├── ui/                  # entry-picker, dialog, toast, dom, ícones
+│   └── pages/               # dashboard, table, history, settings
+├── scripts/                 # servidor local, geração de ícones
+└── tests/unit · tests/e2e
+```
+
+Sem dependências em tempo de execução. Os ícones (Lucide) são um subconjunto gerado por `scripts/build-icons.mjs`.
+
+## Privacidade
+
+Sem servidores, sem analytics, sem cookies de rastreamento, sem APIs externas. A página tem Content-Security-Policy restrita a `'self'`. Nenhum dado pessoal sai do dispositivo.
+
+Ícones: [Lucide](https://lucide.dev) (ISC).

@@ -1,0 +1,8 @@
+node_modules
+tests
+scripts
+test-results
+playwright-report
+playwright.config.js
+.e2e-profile
+.git

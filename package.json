@@ -1,0 +1,19 @@
+{
+  "name": "jornada-42h",
+  "version": "1.0.0",
+  "description": "Jornada 42h — consulta, simulação e gerenciamento de horários de trabalho (offline-first, IndexedDB, PWA).",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test": "npm run test:unit && npm run test:e2e",
+    "test:unit": "node --test \"tests/unit/*.test.js\"",
+    "test:e2e": "playwright test",
+    "build:icons": "node scripts/build-icons.mjs && node scripts/generate-icons.mjs"
+  },
+  "license": "UNLICENSED",
+  "type": "module",
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "lucide": "^1.92.0"
+  },
+  "private": true
+}
