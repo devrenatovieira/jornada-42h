@@ -5,6 +5,7 @@
   "buildCommand": "",
   "outputDirectory": ".",
   "cleanUrls": false,
+  "redirects": [{ "source": "/painel", "destination": "/#/painel", "permanent": false }],
   "headers": [
     {
       "source": "/service-worker.js",

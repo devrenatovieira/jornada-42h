@@ -1,8 +1,8 @@
 // Regras de cálculo e validação. Executar: npm run test:unit
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { RULES, STAY_MINUTES, calculateExit, generateScheduleTable, formatDuration, formatTime, parseTime, formatDateBR, toISODate } from '../../src/core/calculations.js';
-import { validateEntry, normalizeTimeInput } from '../../src/core/validation.js';
+import { RULES, STAY_MINUTES, LATEST_POSSIBLE_ENTRY, calculateExit, generateScheduleTable, quickTimes, displayState, formatDuration, formatTime, parseTime, formatDateBR, toISODate } from '../../src/core/calculations.js';
+import { validateEntry, validateEntryWindow, normalizeTimeInput } from '../../src/core/validation.js';
 
 describe('Saída = entrada + 9h24', () => {
   const cases = [
@@ -72,5 +72,62 @@ describe('Formatação', () => {
   test('datas', () => {
     assert.equal(formatDateBR('2026-12-15'), '15/12/2026');
     assert.equal(toISODate(new Date(2026, 0, 5)), '2026-01-05');
+  });
+});
+
+describe('Janela de entrada configurável', () => {
+  const custom = { minimumEntry: '06:00', maximumEntry: '09:00' };
+
+  test('validação respeita a janela informada', () => {
+    assert.deepEqual(validateEntry('06:15', custom), { valid: true, value: '06:15' });
+    assert.equal(/** @type {any} */ (validateEntry('05:59', custom)).error, 'Entrada não permitida antes de 06:00.');
+    assert.equal(/** @type {any} */ (validateEntry('09:01', custom)).code, 'too-late');
+    assert.equal(/** @type {any} */ (validateEntry('06:15')).code, 'too-early'); // sem janela: padrão 07:00–08:30
+  });
+
+  test('tabela e atalhos seguem a janela', () => {
+    const rows = generateScheduleTable(custom);
+    assert.equal(rows.length, 181);
+    assert.deepEqual(rows[0], { entry: '06:00', exit: '15:24' });
+    assert.deepEqual(rows.at(-1), { entry: '09:00', exit: '18:24' });
+    assert.deepEqual(quickTimes(), ['07:00', '07:30', '08:00', '08:30']);
+    assert.deepEqual(quickTimes(custom), ['06:00', '07:00', '08:00', '09:00']);
+    assert.deepEqual(quickTimes({ minimumEntry: '07:10', maximumEntry: '07:10' }), ['07:10']);
+    assert.equal(generateScheduleTable({ minimumEntry: '07:10', maximumEntry: '07:10' }).length, 1);
+  });
+
+  test('validateEntryWindow', () => {
+    assert.deepEqual(validateEntryWindow('630', '0900'), { valid: true, value: { minimumEntry: '06:30', maximumEntry: '09:00' } });
+    assert.equal(validateEntryWindow('09:00', '08:00').valid, false);
+    assert.equal(validateEntryWindow('', '08:00').valid, false);
+    assert.equal(LATEST_POSSIBLE_ENTRY, '14:35');
+    assert.equal(validateEntryWindow('07:00', '14:35').valid, true);
+    assert.equal(validateEntryWindow('07:00', '14:36').valid, false); // saída passaria da meia-noite
+  });
+});
+
+describe('Painel: botão "Agora" e saída fixa', () => {
+  const at = (hhmm) => {
+    const [h, m] = hhmm.split(':').map(Number);
+    return new Date(2026, 11, 17, h, m, 30);
+  };
+  test('antes de 06:55: botão oculto', () => {
+    assert.deepEqual(displayState(at('06:54')), { phase: 'before', opensAt: '06:55', lastExit: '17:54' });
+  });
+  test('06:55 a 06:59 conta como 07:00', () => {
+    assert.deepEqual(displayState(at('06:55')), { phase: 'open', entry: '07:00', lastExit: '17:54' });
+    assert.equal(displayState(at('06:59')).entry, '07:00');
+  });
+  test('dentro da janela usa a hora atual', () => {
+    assert.equal(displayState(at('07:42')).entry, '07:42');
+    assert.equal(displayState(at('08:30')).entry, '08:30');
+  });
+  test('depois de 08:30: encerrado com saída fixa 17:54', () => {
+    assert.deepEqual(displayState(at('08:31')), { phase: 'closed', lastExit: '17:54' });
+  });
+  test('acompanha a janela configurada', () => {
+    const w = { minimumEntry: '06:00', maximumEntry: '09:00' };
+    assert.equal(displayState(at('05:55'), w).phase, 'open');
+    assert.deepEqual(displayState(at('09:01'), w), { phase: 'closed', lastExit: '18:24' });
   });
 });

@@ -8,18 +8,23 @@ import { renderDashboard } from './pages/dashboard.js';
 import { renderTable } from './pages/table.js';
 import { renderHistory } from './pages/history.js';
 import { renderSettings } from './pages/settings.js';
+import { renderDisplay } from './pages/display.js';
 
-/** @type {Array<import('./router.js').Route & { icon: string, label: string }>} */
+/** @type {Array<import('./router.js').Route & { icon: string, label: string, desktopOnly?: boolean }>} */
 const ROUTES = [
   { path: '/dashboard', title: 'Dashboard', label: 'Início', icon: 'layout-dashboard', render: renderDashboard },
   { path: '/tabela', title: 'Tabela de horários', label: 'Tabela', icon: 'table-2', render: renderTable },
   { path: '/historico', title: 'Histórico', label: 'Histórico', icon: 'history', render: renderHistory },
   { path: '/configuracoes', title: 'Configurações', label: 'Configurações', icon: 'settings', render: renderSettings },
+  // Painel em tela cheia para o display compartilhado (também em /painel, via redirect da Vercel).
+  { path: '/painel', title: 'Painel', label: 'Modo painel', icon: 'monitor', render: renderDisplay, desktopOnly: true },
 ];
+
+const DISPLAY_PATH = '/painel';
 
 function renderNav() {
   /** @type {HTMLElement} */ (document.getElementById('nav')).innerHTML = ROUTES.map(
-    (r) => `<a href="#${r.path}" class="nav__link" data-path="${r.path}">${icon(r.icon, 20)}<span>${r.label}</span></a>`,
+    (r) => `<a href="#${r.path}" class="nav__link${r.desktopOnly ? ' nav__link--desktop' : ''}" data-path="${r.path}">${icon(r.icon, 20)}<span>${r.label}</span></a>`,
   ).join('');
 }
 
@@ -50,6 +55,7 @@ async function main() {
     container: view,
     fallback: '/dashboard',
     onChange(route) {
+      document.body.classList.toggle('is-display', route.path === DISPLAY_PATH);
       document.querySelectorAll('[data-path]').forEach((link) => {
         const active = link.getAttribute('data-path') === route.path;
         link.classList.toggle('is-active', active);

@@ -2,6 +2,8 @@
 import { RULES, STAY_MINUTES, calculateExit, formatDuration, formatDateBR, toISODate } from '../core/calculations.js';
 import { getProfile } from '../database/usersRepository.js';
 import { saveQuery, listHistory } from '../database/historyRepository.js';
+import { getEntryWindow } from '../database/settingsRepository.js';
+import { validateEntry } from '../core/validation.js';
 import { icon, escapeHtml, copyText } from '../ui/dom.js';
 import { createEntryPicker } from '../ui/entry-picker.js';
 import { toast, errorMessage } from '../ui/toast.js';
@@ -11,7 +13,7 @@ const SAVE_DELAY_MS = 1200;
 
 /** @type {import('../router.js').Route['render']} */
 export async function renderDashboard(container) {
-  const [profile, recent] = await Promise.all([getProfile(), listHistory(5)]);
+  const [profile, recent, entryWindow] = await Promise.all([getProfile(), listHistory(5), getEntryWindow()]);
   const firstName = profile?.name?.split(' ')[0];
 
   container.innerHTML = `
@@ -95,8 +97,11 @@ export async function renderDashboard(container) {
     return queue;
   }
 
+  // Pré-preenche com a última consulta só se ela couber na janela atual.
+  const prefill = lastSaved && validateEntry(lastSaved, entryWindow).valid ? lastSaved : '';
   const picker = createEntryPicker({
-    value: lastSaved ?? '',
+    value: prefill,
+    entryWindow,
     onChange(result) {
       current = result.valid ? result.value : null;
       renderResult();

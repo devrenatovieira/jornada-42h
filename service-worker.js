@@ -6,7 +6,7 @@
  * Ao alterar qualquer arquivo da aplicação, incremente CACHE_VERSION.
  * O teste tests/unit/precache.test.js garante que todo arquivo da aplicação esteja nesta lista.
  */
-const CACHE_VERSION = 'v2.0.0';
+const CACHE_VERSION = 'v2.2.0';
 const CACHE_NAME = `jornada42h-${CACHE_VERSION}`;
 
 const PRECACHE_URLS = [
@@ -19,6 +19,9 @@ const PRECACHE_URLS = [
   './assets/icons/icon-512.png',
   './assets/icons/icon-maskable-512.png',
   './assets/icons/apple-touch-icon.png',
+  './assets/qrcode.svg',
+  './assets/brand/transire.png',
+  './assets/brand/amazonas-inovare.png',
   './src/theme-boot.js',
   './src/app.js',
   './src/router.js',
@@ -39,6 +42,7 @@ const PRECACHE_URLS = [
   './src/pages/table.js',
   './src/pages/history.js',
   './src/pages/settings.js',
+  './src/pages/display.js',
 ];
 
 self.addEventListener('install', (event) => {

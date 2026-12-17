@@ -5,6 +5,7 @@
 import { db, STORES, DatabaseError, createId, withTransaction, requestToPromise } from './db.js';
 import { calculateExit, toISODate } from '../core/calculations.js';
 import { validateEntry } from '../core/validation.js';
+import { getEntryWindow } from './settingsRepository.js';
 
 /**
  * @typedef {object} HistoryEntry
@@ -16,13 +17,13 @@ import { validateEntry } from '../core/validation.js';
  */
 
 /**
- * Registra uma consulta.
+ * Registra uma consulta (validada pela janela de entrada configurada).
  * @param {string} entry
  * @param {Date} [when]
  * @returns {Promise<HistoryEntry>}
  */
 export async function saveQuery(entry, when = new Date()) {
-  const check = validateEntry(entry);
+  const check = validateEntry(entry, await getEntryWindow());
   if (!check.valid) throw new DatabaseError(check.error, 'constraint');
   const date = toISODate(when);
   return withTransaction(STORES.history, 'readwrite', async (s) => {

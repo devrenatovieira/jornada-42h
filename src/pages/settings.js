@@ -1,6 +1,7 @@
-/** Configurações: nome, tema, exportação JSON e limpeza dos dados. */
+/** Configurações: nome, horário de entrada, tema, exportação JSON e limpeza dos dados. */
 import { getProfile, saveName } from '../database/usersRepository.js';
-import { getTheme, saveTheme } from '../database/settingsRepository.js';
+import { getTheme, saveTheme, getEntryWindow, saveEntryWindow } from '../database/settingsRepository.js';
+import { DEFAULT_WINDOW, LATEST_POSSIBLE_ENTRY, generateScheduleTable } from '../core/calculations.js';
 import { readAllStores, clearAllStores } from '../database/db.js';
 import { buildBackup, backupFileName, downloadJson } from '../services/backup.js';
 import { applyTheme, clearThemeCache } from '../services/theme.js';
@@ -10,7 +11,7 @@ import { toast, errorMessage } from '../ui/toast.js';
 
 /** @type {import('../router.js').Route['render']} */
 export async function renderSettings(container) {
-  const [profile, theme] = await Promise.all([getProfile(), getTheme()]);
+  const [profile, theme, entryWindow] = await Promise.all([getProfile(), getTheme(), getEntryWindow()]);
   const activeTheme = theme === 'system' ? document.documentElement.dataset.theme : theme;
 
   container.innerHTML = `
@@ -25,6 +26,25 @@ export async function renderSettings(container) {
         <label class="sr-only" for="name">Nome</label>
         <input id="name" name="name" maxlength="80" autocomplete="name" placeholder="Como quer ser chamado(a)" value="${escapeHtml(profile?.name ?? '')}" />
         <button type="submit" class="btn btn--primary">${icon('save', 16)} Salvar</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Horário de entrada</h2>
+      <p class="muted">Defina a partir de que horas você pode entrar e até quando. A saída continua sendo entrada + 9h24 (8h24 de jornada + 1h de intervalo).</p>
+      <form class="window-form" data-testid="window-form" novalidate>
+        <label class="field">
+          <span>Início (mais cedo)</span>
+          <input id="min-entry" name="minimumEntry" type="time" step="60" max="${LATEST_POSSIBLE_ENTRY}" required value="${entryWindow.minimumEntry}" />
+        </label>
+        <label class="field">
+          <span>Limite (mais tarde)</span>
+          <input id="max-entry" name="maximumEntry" type="time" step="60" max="${LATEST_POSSIBLE_ENTRY}" required value="${entryWindow.maximumEntry}" />
+        </label>
+        <div class="actions">
+          <button type="submit" class="btn btn--primary">${icon('save', 16)} Salvar horário</button>
+          <button type="button" class="btn btn--ghost" data-reset-window>Restaurar ${DEFAULT_WINDOW.minimumEntry}–${DEFAULT_WINDOW.maximumEntry}</button>
+        </div>
       </form>
     </section>
 
@@ -55,6 +75,27 @@ export async function renderSettings(container) {
       toast(errorMessage(error), 'error');
     }
   });
+
+  const windowForm = /** @type {HTMLFormElement} */ (container.querySelector('[data-testid="window-form"]'));
+  /** @param {string} min @param {string} max */
+  async function applyWindow(min, max) {
+    try {
+      const saved = await saveEntryWindow(min, max);
+      /** @type {HTMLInputElement} */ (windowForm.elements.namedItem('minimumEntry')).value = saved.minimumEntry;
+      /** @type {HTMLInputElement} */ (windowForm.elements.namedItem('maximumEntry')).value = saved.maximumEntry;
+      toast(`Entrada de ${saved.minimumEntry} a ${saved.maximumEntry} (${generateScheduleTable(saved).length} horários).`);
+    } catch (error) {
+      toast(errorMessage(error), 'error');
+    }
+  }
+  windowForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const data = new FormData(windowForm);
+    void applyWindow(String(data.get('minimumEntry') ?? ''), String(data.get('maximumEntry') ?? ''));
+  });
+  container.querySelector('[data-reset-window]')?.addEventListener('click', () =>
+    applyWindow(DEFAULT_WINDOW.minimumEntry, DEFAULT_WINDOW.maximumEntry),
+  );
 
   container.querySelectorAll('input[name="theme"]').forEach((radio) =>
     radio.addEventListener('change', async () => {

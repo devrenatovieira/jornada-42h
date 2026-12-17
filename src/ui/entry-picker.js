@@ -2,18 +2,17 @@
  * Campo do horário de entrada: digitação com máscara (0742 → 07:42), botões ±1 minuto,
  * setas ↑/↓ e atalhos. Chama onChange(resultado da validação) a cada alteração.
  */
-import { RULES, parseTime, formatTime } from '../core/calculations.js';
+import { DEFAULT_WINDOW, parseTime, formatTime, quickTimes } from '../core/calculations.js';
 import { validateEntry } from '../core/validation.js';
 import { icon, escapeHtml } from './dom.js';
 
-const MIN = parseTime(RULES.minimumEntry);
-const MAX = parseTime(RULES.maximumEntry);
-const QUICK = ['07:00', '07:30', '08:00', '08:30'];
-
 /**
- * @param {{ value?: string, onChange: (result: ReturnType<typeof validateEntry>) => void, onSubmit?: () => void }} options
+ * @param {{ value?: string, entryWindow?: import('../core/calculations.js').EntryWindow, onChange: (result: ReturnType<typeof validateEntry>) => void, onSubmit?: () => void }} options
  */
-export function createEntryPicker({ value = '', onChange, onSubmit }) {
+export function createEntryPicker({ value = '', entryWindow = DEFAULT_WINDOW, onChange, onSubmit }) {
+  const MIN = parseTime(entryWindow.minimumEntry);
+  const MAX = parseTime(entryWindow.maximumEntry);
+  const QUICK = quickTimes(entryWindow);
   const root = document.createElement('div');
   root.className = 'entry-picker';
   root.innerHTML = `
@@ -36,9 +35,9 @@ export function createEntryPicker({ value = '', onChange, onSubmit }) {
     const incomplete = input.value.replace(/\D/g, '').length < 3;
     const result = incomplete
       ? /** @type {const} */ ({ valid: false, code: 'empty', error: '' })
-      : validateEntry(input.value);
+      : validateEntry(input.value, entryWindow);
     const error = result.valid ? '' : result.error;
-    msg.textContent = error || (incomplete ? `Entre ${RULES.minimumEntry} e ${RULES.maximumEntry}` : '');
+    msg.textContent = error || (incomplete ? `Entre ${entryWindow.minimumEntry} e ${entryWindow.maximumEntry}` : '');
     msg.classList.toggle('is-error', Boolean(error));
     root.classList.toggle('is-invalid', Boolean(error));
     input.setAttribute('aria-invalid', String(Boolean(error)));

@@ -62,6 +62,43 @@ test.describe('Dashboard: consulta da saída', () => {
   });
 });
 
+test('configurações: horário de entrada personalizado vale no app todo', async ({ page }) => {
+  const errors = trackErrors(page);
+  await openApp(page, '/configuracoes');
+  await page.locator('#min-entry').fill('06:00');
+  await page.locator('#max-entry').fill('09:00');
+  await page.getByRole('button', { name: 'Salvar horário' }).click();
+  await expect(page.locator('.toast').last()).toContainText('Entrada de 06:00 a 09:00 (181 horários)');
+
+  // início depois do limite: recusado, mantém o anterior
+  await page.locator('#min-entry').fill('10:00');
+  await page.getByRole('button', { name: 'Salvar horário' }).click();
+  await expect(page.locator('.toast').last()).toContainText('O início não pode ser depois do limite');
+
+  await openApp(page, '/dashboard');
+  await expect(page.locator('[data-quick]')).toHaveText(['06:00', '07:00', '08:00', '09:00']);
+  await consult(page, '06:30');
+  await expect(page.getByTestId('result-exit')).toHaveText('15:54');
+  await expect(page.locator('.recent__item').first()).toContainText('06:30');
+  await page.getByTestId('entry-input').fill('05:59');
+  await expect(page.locator('.entry-picker__msg')).toHaveText('Entrada não permitida antes de 06:00.');
+
+  await openApp(page, '/tabela');
+  await expect(page.locator('[data-testid="schedule-table"] tbody tr')).toHaveCount(181);
+  await expect(page.getByTestId('table-range')).toContainText('entre 06:00 e 09:00');
+
+  // persiste após recarregar e volta ao padrão com "Restaurar"
+  await page.reload();
+  await openApp(page, '/configuracoes');
+  await expect(page.locator('#min-entry')).toHaveValue('06:00');
+  await page.getByRole('button', { name: /Restaurar 07:00–08:30/ }).click();
+  await expect(page.locator('#min-entry')).toHaveValue('07:00');
+  await expect(page.locator('#max-entry')).toHaveValue('08:30');
+  await openApp(page, '/tabela');
+  await expect(page.locator('[data-testid="schedule-table"] tbody tr')).toHaveCount(91);
+  expect(errors).toEqual([]);
+});
+
 test('tabela: 91 horários, pesquisa e cópia', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await openApp(page, '/tabela');
@@ -146,7 +183,7 @@ test('configurações: nome, tema, exportação JSON e limpeza com confirmação
 
   await openApp(page, '/configuracoes');
   await page.locator('#name').fill('Renata Souza');
-  await page.getByRole('button', { name: 'Salvar' }).click();
+  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(page.locator('.toast').last()).toContainText('Nome salvo');
   await page.locator('.segmented label', { hasText: 'Escuro' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
@@ -210,10 +247,10 @@ test('funciona offline após o primeiro carregamento', async ({ page, context })
   await context.setOffline(false);
 });
 
-test('navegação: 4 páginas, sem erros de console', async ({ page }) => {
+test('navegação: 4 páginas + modo painel, sem erros de console', async ({ page }) => {
   const errors = trackErrors(page);
   await openApp(page);
-  await expect(page.locator('#nav a')).toHaveCount(4);
+  await expect(page.locator('#nav a')).toHaveCount(5);
   for (const [label, title] of [
     ['Tabela', 'Tabela de horários'],
     ['Histórico', 'Histórico'],
@@ -224,6 +261,10 @@ test('navegação: 4 páginas, sem erros de console', async ({ page }) => {
     await expect(page).toHaveTitle(`${title} · Jornada 42h`);
     await expect(page.locator('#nav a.is-active')).toHaveText(label);
   }
+  await page.locator('#nav a', { hasText: 'Modo painel' }).click();
+  await expect(page.getByTestId('display')).toBeVisible();
+  await page.goto('/#/dashboard');
+  await expect(page.locator('.sidebar')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -264,4 +305,68 @@ test('navegação rápida: página anterior ainda carregando não sobrescreve a 
     return container.textContent;
   });
   expect(shown).toBe('rápida');
+});
+
+test.describe('Painel (display)', () => {
+  /** Abre o painel com o relógio do navegador fixado em hoje às HH:MM. */
+  async function openDisplay(page, hhmm) {
+    const [h, m] = hhmm.split(':').map(Number);
+    const d = new Date();
+    d.setHours(h, m, 10, 0);
+    await page.clock.setFixedTime(d);
+    await openApp(page, '/painel');
+  }
+
+  test('teclado na tela calcula a saída, sem sidebar, com QR, assinatura e logos', async ({ page }) => {
+    const errors = trackErrors(page);
+    await openDisplay(page, '07:20');
+    await expect(page.locator('.sidebar')).toBeHidden();
+    for (const d of ['0', '7', '4', '2']) await page.locator(`[data-digit="${d}"]`).click();
+    await expect(page.getByTestId('display-value')).toHaveText('07:42');
+    await expect(page.getByTestId('display-exit')).toHaveText('17:06');
+    await page.locator('[data-clear]').click();
+    await expect(page.getByTestId('display-exit')).toHaveCount(0);
+    await expect(page.locator('.display__qr img')).toBeVisible();
+    await expect(page.getByTestId('signature')).toHaveText('Desenvolvido pelo Time de Desenvolvimento de Novos Projetos');
+    await expect(page.getByAltText('Transire')).toBeVisible();
+    await expect(page.getByAltText('Amazonas Inovare')).toBeVisible();
+    // Tudo cabe numa tela 16:9 sem rolagem.
+    const overflow = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+    expect(overflow).toBeLessThanOrEqual(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('teclado físico e entrada fora da janela', async ({ page }) => {
+    await openDisplay(page, '07:20');
+    await page.keyboard.type('0831');
+    await expect(page.getByTestId('display-msg')).toHaveText('Entrada não permitida depois de 08:30.');
+    await page.keyboard.press('Escape');
+    await page.keyboard.type('800');
+    await expect(page.getByTestId('display-exit')).toHaveText('17:24');
+  });
+
+  test('"Cheguei agora" usa a hora atual', async ({ page }) => {
+    await openDisplay(page, '07:42');
+    await page.getByTestId('now-button').click();
+    await expect(page.getByTestId('display-exit')).toHaveText('17:06');
+  });
+
+  test('às 06:55 o botão aparece e conta como 07:00', async ({ page }) => {
+    await openDisplay(page, '06:55');
+    await page.getByTestId('now-button').click();
+    await expect(page.getByTestId('display-exit')).toHaveText('16:24');
+    await expect(page.locator('.display__result-note')).toHaveText('Chegada às 06:55 conta como 07:00');
+  });
+
+  test('antes de 06:55 o botão fica oculto', async ({ page }) => {
+    await openDisplay(page, '06:50');
+    await expect(page.getByTestId('now-button')).toBeHidden();
+  });
+
+  test('após 08:30 o botão some e aparece a saída fixa 17:54', async ({ page }) => {
+    await openDisplay(page, '08:31');
+    await expect(page.getByTestId('now-button')).toBeHidden();
+    await expect(page.getByTestId('display-notice')).toContainText('Entrada encerrada às 08:30');
+    await expect(page.getByTestId('fixed-exit')).toHaveText('17:54');
+  });
 });

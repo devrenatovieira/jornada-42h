@@ -1,17 +1,18 @@
-/** Tabela de horários: todas as entradas de 07:00 a 08:30 (91), com pesquisa e cópia. */
-import { RULES, generateScheduleTable } from '../core/calculations.js';
+/** Tabela de horários: todas as entradas da janela configurada (padrão 07:00 a 08:30, 91), com pesquisa e cópia. */
+import { generateScheduleTable } from '../core/calculations.js';
+import { getEntryWindow } from '../database/settingsRepository.js';
 import { normalizeTimeInput } from '../core/validation.js';
 import { icon, copyText } from '../ui/dom.js';
 import { toast } from '../ui/toast.js';
 
-const ROWS = generateScheduleTable();
-
 /** @type {import('../router.js').Route['render']} */
-export function renderTable(container) {
+export async function renderTable(container) {
+  const entryWindow = await getEntryWindow();
+  const ROWS = generateScheduleTable(entryWindow);
   container.innerHTML = `
     <header class="page-header">
       <h1>Tabela de horários</h1>
-      <p>${ROWS.length} entradas possíveis entre ${RULES.minimumEntry} e ${RULES.maximumEntry}, minuto a minuto.</p>
+      <p data-testid="table-range">${ROWS.length} entradas possíveis entre ${entryWindow.minimumEntry} e ${entryWindow.maximumEntry}, minuto a minuto.</p>
     </header>
     <section class="card">
       <label class="search">
@@ -44,7 +45,7 @@ export function renderTable(container) {
             </tr>`,
           )
           .join('')
-      : `<tr><td colspan="3" class="table__empty">Nenhum horário encontrado. A entrada vai de ${RULES.minimumEntry} a ${RULES.maximumEntry}.</td></tr>`;
+      : `<tr><td colspan="3" class="table__empty">Nenhum horário encontrado. A entrada vai de ${entryWindow.minimumEntry} a ${entryWindow.maximumEntry}.</td></tr>`;
     info.textContent = raw ? `${list.length} de ${ROWS.length} horários` : `${ROWS.length} horários`;
   }
 

@@ -4,7 +4,7 @@ Descubra seu horário de saída em segundos na jornada de **42 horas semanais**.
 Funciona inteiramente no navegador: **sem backend, sem login, sem envio de dados**. Tudo fica salvo no próprio dispositivo (IndexedDB) e o app funciona **offline** (PWA).
 
 > **Regra principal:** `SAÍDA = ENTRADA + 09:24` (8h24 de jornada efetiva + 1h de intervalo).
-> Entrada permitida de **07:00 a 08:30**, de segunda a sexta-feira. Exemplo: 07:42 → 17:06.
+> Entrada permitida de **07:00 a 08:30** por padrão (ajustável em Configurações), de segunda a sexta-feira. Exemplo: 07:42 → 17:06.
 
 ---
 
@@ -15,13 +15,24 @@ Quatro áreas, nada além disso:
 | Área | O que faz |
 | --- | --- |
 | **Início** | Saudação, resumo (jornada diária 8h24 · intervalo 1h · semanal 42h), campo de entrada com a **saída prevista em destaque** e as últimas consultas. |
-| **Tabela** | As 91 entradas de 07:00 a 08:30 com a saída de cada uma. Pesquisa e botão de copiar. |
+| **Tabela** | Todas as entradas da janela configurada (91 no padrão 07:00–08:30) com a saída de cada uma. Pesquisa e botão de copiar. |
 | **Histórico** | Consultas salvas (data, entrada, saída prevista), com exclusão. |
-| **Configurações** | Nome, tema claro/escuro, exportação em JSON e limpeza dos dados (com confirmação). |
+| **Configurações** | Nome, horário de entrada (início e limite), tema claro/escuro, exportação em JSON e limpeza dos dados (com confirmação). |
 
 **Consultas são salvas automaticamente** no histórico: ao pressionar Enter, ao tocar numa consulta recente ou após ~1 segundo sem alterar o horário. A mesma entrada consultada no mesmo dia não duplica — o registro volta ao topo.
 
-Atalhos no campo de horário: digite só os números (`742` → `07:42`), use **↑/↓** para ±1 minuto ou os botões 07:00 · 07:30 · 08:00 · 08:30.
+Atalhos no campo de horário: digite só os números (`742` → `07:42`), use **↑/↓** para ±1 minuto ou os botões de atalho (07:00 · 07:30 · 08:00 · 08:30 no padrão; acompanham a janela configurada).
+
+## Modo painel (display compartilhado)
+
+Abra **https://jornada-42h.vercel.app/painel** no display (redireciona para `#/painel`). O primeiro toque coloca em tela cheia (também há o botão no canto) e a tela não apaga enquanto o painel estiver aberto.
+
+- Relógio ao vivo, teclado numérico na tela (teclado físico também funciona: números, Backspace, Esc).
+- Botão **Cheguei agora** visível de **06:55 a 08:30** (5 min antes do início da janela até o limite). Entre 06:55 e 06:59 conta como 07:00.
+- Após **08:30** o botão some e aparece o aviso de **saída fixa 17:54** (08:30 + 9h24).
+- QR code (`assets/qrcode.svg`) para abrir o app no celular. Para regenerar: `npx qrcode@1.5.4 -t svg -e M -q 2 -d 005b35 -l ffffff -o assets/qrcode.svg "https://jornada-42h.vercel.app/"`.
+- Logos Transire e Amazonas Inovare (`assets/brand/`) e assinatura do Time de Desenvolvimento de Novos Projetos.
+- Nada é salvo no histórico (aparelho coletivo); após 30 s sem uso o painel limpa a consulta.
 
 ## Como instalar
 

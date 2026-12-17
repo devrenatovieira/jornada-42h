@@ -4,7 +4,10 @@
  * SAÍDA = ENTRADA + jornada efetiva (08:24) + intervalo (01:00) = ENTRADA + 09:24
  */
 
-/** Regras fixas. Entrada permitida de 07:00 a 08:30, com precisão de 1 minuto. */
+/**
+ * Regras da jornada. 8h24 + 1h são fixas; a janela de entrada (07:00 a 08:30) é o padrão
+ * e pode ser alterada pelo usuário em Configurações (ver EntryWindow).
+ */
 export const RULES = Object.freeze({
   minimumEntry: '07:00',
   maximumEntry: '08:30',
@@ -15,6 +18,14 @@ export const RULES = Object.freeze({
 
 /** Permanência total: 9h24 (564 min). */
 export const STAY_MINUTES = RULES.dailyWorkMinutes + RULES.breakMinutes;
+
+/**
+ * Janela de entrada permitida.
+ * @typedef {{ minimumEntry: string, maximumEntry: string }} EntryWindow
+ */
+
+/** @type {EntryWindow} */
+export const DEFAULT_WINDOW = Object.freeze({ minimumEntry: RULES.minimumEntry, maximumEntry: RULES.maximumEntry });
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
@@ -48,16 +59,35 @@ export function calculateExit(entry) {
   return formatTime(minutes + STAY_MINUTES);
 }
 
-/** Todas as entradas possíveis, minuto a minuto (91 linhas). */
-export function generateScheduleTable() {
-  const start = parseTime(RULES.minimumEntry);
-  const end = parseTime(RULES.maximumEntry);
+/** Entrada mais tarde aceita numa janela: a saída precisa cair no mesmo dia (até 23:59). */
+export const LATEST_POSSIBLE_ENTRY = formatTime(24 * 60 - 1 - STAY_MINUTES); // 14:35
+
+/**
+ * Todas as entradas possíveis da janela, minuto a minuto (91 linhas no padrão).
+ * @param {EntryWindow} [entryWindow]
+ */
+export function generateScheduleTable(entryWindow = DEFAULT_WINDOW) {
+  const start = parseTime(entryWindow.minimumEntry);
+  const end = parseTime(entryWindow.maximumEntry);
   const rows = [];
   for (let minute = start; minute <= end; minute += 1) {
     const entry = formatTime(minute);
     rows.push({ entry, exit: calculateExit(entry) });
   }
   return rows;
+}
+
+/**
+ * Até 4 atalhos distribuídos na janela (início, fim e pontos intermediários arredondados a 5 min).
+ * Padrão 07:00–08:30 → 07:00, 07:30, 08:00, 08:30.
+ * @param {EntryWindow} [entryWindow]
+ */
+export function quickTimes(entryWindow = DEFAULT_WINDOW) {
+  const start = parseTime(entryWindow.minimumEntry);
+  const end = parseTime(entryWindow.maximumEntry);
+  const points = [start, start + (end - start) / 3, start + ((end - start) * 2) / 3, end];
+  const rounded = points.map((m, i) => (i === 0 || i === 3 ? m : Math.round(m / 5) * 5));
+  return [...new Set(rounded.map(formatTime))];
 }
 
 /** Date → "YYYY-MM-DD" no fuso local. @param {Date} date */
@@ -69,4 +99,29 @@ export function toISODate(date) {
 export function formatDateBR(iso) {
   const [y, m, d] = String(iso).split('-');
   return d && m && y ? `${d}/${m}/${y}` : String(iso);
+}
+
+/** Antecedência com que o botão "Agora" aparece antes do início da janela (06:55 no padrão). */
+export const NOW_LEAD_MINUTES = 5;
+
+/**
+ * Situação do painel num instante:
+ * - "before": cedo demais, botão "Agora" ainda oculto (aparece em `opensAt`);
+ * - "open": botão "Agora" visível; `entry` é a hora atual limitada à janela (06:55 conta como 07:00);
+ * - "closed": passou do limite de entrada; `lastExit` é a saída de quem entrou no limite (17:54 no padrão).
+ * @param {Date} date
+ * @param {EntryWindow} [entryWindow]
+ * @returns {{ phase: 'before', opensAt: string, lastExit: string }
+ *   | { phase: 'open', entry: string, lastExit: string }
+ *   | { phase: 'closed', lastExit: string }}
+ */
+export function displayState(date, entryWindow = DEFAULT_WINDOW) {
+  const now = date.getHours() * 60 + date.getMinutes();
+  const min = parseTime(entryWindow.minimumEntry);
+  const max = parseTime(entryWindow.maximumEntry);
+  const opensAt = min - NOW_LEAD_MINUTES;
+  const lastExit = calculateExit(entryWindow.maximumEntry);
+  if (now < opensAt) return { phase: 'before', opensAt: formatTime(opensAt), lastExit };
+  if (now > max) return { phase: 'closed', lastExit };
+  return { phase: 'open', entry: formatTime(Math.max(min, now)), lastExit };
 }
