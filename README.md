@@ -1,4 +1,4 @@
-# Jornada 42h
+# Zire Timer
 
 Descubra seu horário de saída em segundos na jornada de **42 horas semanais**.
 Funciona inteiramente no navegador: **sem backend, sem login, sem envio de dados**. Tudo fica salvo no próprio dispositivo (IndexedDB) e o app funciona **offline** (PWA).
@@ -27,7 +27,9 @@ Atalhos no campo de horário: digite só os números (`742` → `07:42`), use **
 
 Abra **https://jornada-42h.vercel.app/painel** no display (redireciona para `#/painel`). O primeiro toque coloca em tela cheia (também há o botão no canto) e a tela não apaga enquanto o painel estiver aberto.
 
-- Relógio ao vivo, teclado numérico na tela (teclado físico também funciona: números, Backspace, Esc).
+- Relógio ao vivo e vídeo do Zire no cabeçalho (`assets/brand/zire.mp4`).
+- O campo **Que horas você chegou?** mostra a hora atual (selo AGORA) e já calcula a saída; depois de 08:30 mostra a saída fixa. Para outro horário, use o teclado na tela (o físico também funciona: números, Backspace, Esc).
+- Faixa **Últimos 5 minutos**: as entradas dos 5 minutos mais recentes e a saída de cada uma (07:00–07:04 antes da janela, 08:26–08:30 depois).
 - Botão **Cheguei agora** visível de **06:55 a 08:30** (5 min antes do início da janela até o limite). Entre 06:55 e 06:59 conta como 07:00.
 - Após **08:30** o botão some e aparece o aviso de **saída fixa 17:54** (08:30 + 9h24).
 - QR code (`assets/qrcode.svg`) para abrir o app no celular. Para regenerar: `npx qrcode@1.5.4 -t svg -e M -q 2 -d 005b35 -l ffffff -o assets/qrcode.svg "https://jornada-42h.vercel.app/"`.

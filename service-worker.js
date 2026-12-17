@@ -6,7 +6,7 @@
  * Ao alterar qualquer arquivo da aplicação, incremente CACHE_VERSION.
  * O teste tests/unit/precache.test.js garante que todo arquivo da aplicação esteja nesta lista.
  */
-const CACHE_VERSION = 'v2.2.0';
+const CACHE_VERSION = 'v2.3.0';
 const CACHE_NAME = `jornada42h-${CACHE_VERSION}`;
 
 const PRECACHE_URLS = [
@@ -22,6 +22,7 @@ const PRECACHE_URLS = [
   './assets/qrcode.svg',
   './assets/brand/transire.png',
   './assets/brand/amazonas-inovare.png',
+  './assets/brand/zire.mp4',
   './src/theme-boot.js',
   './src/app.js',
   './src/router.js',
@@ -68,6 +69,8 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return; // nunca intercepta/armazena terceiros
+  // Vídeo usa requisições parciais (Range): deixa o navegador buscar direto da rede.
+  if (request.headers.has('range')) return;
 
   // Navegação: devolve o index.html do cache (roteamento é por hash).
   if (request.mode === 'navigate') {

@@ -1,7 +1,7 @@
 // Regras de cálculo e validação. Executar: npm run test:unit
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { RULES, STAY_MINUTES, LATEST_POSSIBLE_ENTRY, calculateExit, generateScheduleTable, quickTimes, displayState, formatDuration, formatTime, parseTime, formatDateBR, toISODate } from '../../src/core/calculations.js';
+import { RULES, STAY_MINUTES, LATEST_POSSIBLE_ENTRY, calculateExit, generateScheduleTable, quickTimes, displayState, recentEntries, formatDuration, formatTime, parseTime, formatDateBR, toISODate } from '../../src/core/calculations.js';
 import { validateEntry, validateEntryWindow, normalizeTimeInput } from '../../src/core/validation.js';
 
 describe('Saída = entrada + 9h24', () => {
@@ -129,5 +129,29 @@ describe('Painel: botão "Agora" e saída fixa', () => {
     const w = { minimumEntry: '06:00', maximumEntry: '09:00' };
     assert.equal(displayState(at('05:55'), w).phase, 'open');
     assert.deepEqual(displayState(at('09:01'), w), { phase: 'closed', lastExit: '18:24' });
+  });
+});
+
+describe('Painel: últimos 5 minutos de entrada', () => {
+  const at = (hhmm) => {
+    const [h, m] = hhmm.split(':').map(Number);
+    return new Date(2026, 11, 17, h, m, 0);
+  };
+  const entries = (hhmm) => recentEntries(at(hhmm)).map((r) => r.entry);
+  test('dentro da janela: minuto atual e os 4 anteriores, com a saída', () => {
+    assert.deepEqual(recentEntries(at('07:42')), [
+      { entry: '07:38', exit: '17:02' },
+      { entry: '07:39', exit: '17:03' },
+      { entry: '07:40', exit: '17:04' },
+      { entry: '07:41', exit: '17:05' },
+      { entry: '07:42', exit: '17:06' },
+    ]);
+  });
+  test('início da janela e antes dela: 07:00 a 07:04', () => {
+    assert.deepEqual(entries('06:30'), ['07:00', '07:01', '07:02', '07:03', '07:04']);
+    assert.deepEqual(entries('07:02'), ['07:00', '07:01', '07:02', '07:03', '07:04']);
+  });
+  test('depois do limite: 08:26 a 08:30', () => {
+    assert.deepEqual(entries('09:15'), ['08:26', '08:27', '08:28', '08:29', '08:30']);
   });
 });

@@ -123,7 +123,7 @@ export function openDatabase() {
     request.onupgradeneeded = (event) =>
       upgradeSchema(request.result, /** @type {IDBTransaction} */ (request.transaction), event.oldVersion);
     request.onblocked = () =>
-      reject(new DatabaseError('Feche outras abas do Jornada 42h para atualizar o banco de dados.', 'blocked'));
+      reject(new DatabaseError('Feche outras abas do Zire Timer para atualizar o banco de dados.', 'blocked'));
     request.onerror = () => reject(new DatabaseError('Não foi possível abrir o banco de dados local.', 'open', request.error));
     request.onsuccess = () => {
       const db = request.result;

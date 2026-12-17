@@ -36,7 +36,7 @@ test.describe('Dashboard: consulta da saída', () => {
 
   test('saudação, resumo da jornada e foco no campo de entrada', async ({ page }) => {
     await openApp(page);
-    await expect(page.getByTestId('greeting')).toHaveText('Olá! Bem-vindo ao Jornada 42h.');
+    await expect(page.getByTestId('greeting')).toHaveText('Olá! Bem-vindo ao Zire Timer.');
     await expect(page.locator('.summary')).toContainText('8h24');
     await expect(page.locator('.summary')).toContainText('1h');
     await expect(page.locator('.summary')).toContainText('42h');
@@ -258,7 +258,7 @@ test('navegação: 4 páginas + modo painel, sem erros de console', async ({ pag
     ['Início', 'Dashboard'],
   ]) {
     await page.locator('#nav a', { hasText: label }).click();
-    await expect(page).toHaveTitle(`${title} · Jornada 42h`);
+    await expect(page).toHaveTitle(`${title} · Zire Timer`);
     await expect(page.locator('#nav a.is-active')).toHaveText(label);
   }
   await page.locator('#nav a', { hasText: 'Modo painel' }).click();
@@ -325,7 +325,13 @@ test.describe('Painel (display)', () => {
     await expect(page.getByTestId('display-value')).toHaveText('07:42');
     await expect(page.getByTestId('display-exit')).toHaveText('17:06');
     await page.locator('[data-clear]').click();
-    await expect(page.getByTestId('display-exit')).toHaveCount(0);
+    // Sem nada digitado, volta a mostrar a hora atual e a saída de quem chega agora.
+    await expect(page.getByTestId('display-value')).toHaveText('07:20');
+    await expect(page.getByTestId('display-exit')).toHaveText('16:44');
+    await expect(page.getByTestId('recent-entries').locator('li')).toHaveText([
+      /07:16.*16:40/, /07:17.*16:41/, /07:18.*16:42/, /07:19.*16:43/, /07:20.*16:44/,
+    ]);
+    await expect(page.locator('.display__logo')).toBeVisible();
     await expect(page.locator('.display__qr img')).toBeVisible();
     await expect(page.getByTestId('signature')).toHaveText('Desenvolvido pelo Time de Desenvolvimento de Novos Projetos');
     await expect(page.getByAltText('Transire')).toBeVisible();
@@ -361,6 +367,9 @@ test.describe('Painel (display)', () => {
   test('antes de 06:55 o botão fica oculto', async ({ page }) => {
     await openDisplay(page, '06:50');
     await expect(page.getByTestId('now-button')).toBeHidden();
+    await expect(page.getByTestId('display-value')).toHaveText('06:50');
+    await expect(page.getByTestId('display-exit')).toHaveCount(0);
+    await expect(page.getByTestId('recent-entries').locator('li').first()).toContainText('07:00');
   });
 
   test('após 08:30 o botão some e aparece a saída fixa 17:54', async ({ page }) => {
@@ -368,5 +377,10 @@ test.describe('Painel (display)', () => {
     await expect(page.getByTestId('now-button')).toBeHidden();
     await expect(page.getByTestId('display-notice')).toContainText('Entrada encerrada às 08:30');
     await expect(page.getByTestId('fixed-exit')).toHaveText('17:54');
+    // A hora atual aparece no campo mesmo depois do limite, com a saída fixa no resultado.
+    await expect(page.getByTestId('display-value')).toHaveText('08:31');
+    await expect(page.getByTestId('display-exit')).toHaveText('17:54');
+    await expect(page.getByTestId('recent-entries').locator('li').first()).toContainText('08:26');
+    await expect(page.getByTestId('recent-entries').locator('li').last()).toContainText('08:30');
   });
 });

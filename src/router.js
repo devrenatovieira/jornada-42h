@@ -28,7 +28,7 @@ export function createRouter({ routes, container, fallback, onChange }) {
     const page = document.createElement('div');
     page.className = 'page';
     container.replaceChildren(page);
-    document.title = `${route.title} · Jornada 42h`;
+    document.title = `${route.title} · Zire Timer`;
     onChange?.(route);
     try {
       const result = await route.render(page);

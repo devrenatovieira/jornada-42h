@@ -39,4 +39,4 @@ createServer(async (req, res) => {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('Não encontrado');
   }
-}).listen(PORT, () => console.log(`Jornada 42h em http://localhost:${PORT}`));
+}).listen(PORT, () => console.log(`Zire Timer em http://localhost:${PORT}`));

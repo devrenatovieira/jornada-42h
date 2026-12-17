@@ -3,7 +3,7 @@
  * botão "Agora" (06:55–08:30 no padrão), aviso de saída fixa após o limite, QR code e assinatura.
  * Nada é salvo no histórico: o aparelho é de uso coletivo.
  */
-import { RULES, calculateExit, displayState, formatDuration } from '../core/calculations.js';
+import { RULES, calculateExit, displayState, formatDuration, recentEntries } from '../core/calculations.js';
 import { validateEntry } from '../core/validation.js';
 import { getEntryWindow } from '../database/settingsRepository.js';
 import { icon } from '../ui/dom.js';
@@ -11,6 +11,8 @@ import { icon } from '../ui/dom.js';
 /** Sem interação por este tempo, o painel volta ao estado inicial para a próxima pessoa. */
 const IDLE_RESET_MS = 30_000;
 const APP_URL = 'jornada-42h.vercel.app';
+/** Os primeiros quadros do vídeo do Zire são um flash branco: o loop recomeça depois dele. */
+const VIDEO_START = 0.4;
 
 const dateFormat = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
 const pad = (/** @type {number} */ n) => String(n).padStart(2, '0');
@@ -23,9 +25,10 @@ export async function renderDisplay(container) {
     <div class="display" data-testid="display">
       <header class="display__header">
         <div class="display__brand">
-          <img src="./assets/icons/icon.svg" alt="" width="56" height="56" />
+          <video class="display__logo" src="./assets/brand/zire.mp4#t=${VIDEO_START}" autoplay muted playsinline preload="auto"
+            aria-hidden="true" disablepictureinpicture disableremoteplayback></video>
           <div>
-            <strong>Jornada 42h</strong>
+            <strong>Zire Timer</strong>
             <span>Consulte seu horário de saída</span>
           </div>
         </div>
@@ -52,7 +55,13 @@ export async function renderDisplay(container) {
           </div>
         </section>
 
-        <section class="display__result" data-testid="display-result" aria-live="polite"></section>
+        <div class="display__center">
+          <section class="display__result" data-testid="display-result" aria-live="polite"></section>
+          <section class="display__recent" aria-label="Últimos 5 minutos de entrada">
+            <h2>${icon('history', 20)} Últimos 5 minutos</h2>
+            <ol class="display__recent-list" data-testid="recent-entries"></ol>
+          </section>
+        </div>
 
         <aside class="display__side">
           <div class="display__notice" data-testid="display-notice"></div>
@@ -84,19 +93,44 @@ export async function renderDisplay(container) {
   const msgEl = $('.display__msg');
   const resultEl = $('.display__result');
   const noticeEl = $('.display__notice');
+  const recentEl = $('.display__recent-list');
   const nowBtn = $('[data-now]');
   const fsBtn = $('[data-fullscreen]');
+  const logo = /** @type {HTMLVideoElement} */ ($('.display__logo'));
+  logo.addEventListener('ended', () => {
+    logo.currentTime = VIDEO_START;
+    void logo.play().catch(() => {});
+  });
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) logo.autoplay = false;
 
   let digits = '';
+  /** @type {string} minuto exibido no modo "hora atual" (re-renderiza só quando muda) */
+  let liveMinute = '';
   /** @type {string | null} hora usada pelo botão "Agora" quando ajustada (ex.: 06:57 → 07:00) */
   let nowNote = null;
   let idleTimer = 0;
   /** @type {string} */
   let lastPhaseKey = '';
 
-  /** Valor digitado: "742" → "07:42" quando já é um horário válido; senão máscara parcial. */
+  /**
+   * Sem nada digitado, o campo mostra a hora atual ("modo ao vivo"): dentro da janela já calcula a saída
+   * (06:55–06:59 conta como 07:00); depois do limite mostra a saída fixa; antes de 06:55 só a hora.
+   * Com dígitos: "742" → "07:42" quando já é um horário válido; senão máscara parcial.
+   * @returns {{ shown: string, live?: boolean, fixedExit?: string, note?: string | null,
+   *   result: ReturnType<typeof validateEntry> | null }}
+   */
   function evaluate() {
-    if (!digits) return { shown: '--:--', result: null };
+    if (!digits) {
+      const now = new Date();
+      const shown = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      const state = displayState(now, entryWindow);
+      if (state.phase === 'open') {
+        const note = shown !== state.entry ? `Chegada às ${shown} conta como ${state.entry}` : null;
+        return { shown, live: true, note, result: { valid: true, value: state.entry } };
+      }
+      if (state.phase === 'closed') return { shown, live: true, fixedExit: state.lastExit, result: null };
+      return { shown, live: true, result: null };
+    }
     const masked = digits.length > 2 ? `${digits.slice(0, 2)}:${digits.slice(2)}` : digits;
     if (digits.length < 3) return { shown: masked, result: null };
     const result = validateEntry(digits, entryWindow);
@@ -106,25 +140,44 @@ export async function renderDisplay(container) {
   }
 
   function render() {
-    const { shown, result } = evaluate();
+    const { shown, live = false, fixedExit, note = nowNote, result } = evaluate();
+    renderRecent(result?.valid ? result.value : null);
+    liveMinute = clockEl.textContent ?? '';
     valueEl.textContent = shown;
-    valueEl.classList.toggle('is-empty', !digits);
+    valueEl.classList.toggle('is-live', live);
     const error = result && !result.valid ? result.error : '';
     valueEl.classList.toggle('is-invalid', Boolean(error));
     msgEl.classList.toggle('is-error', Boolean(error));
-    msgEl.textContent = error || `Entradas de ${entryWindow.minimumEntry} a ${entryWindow.maximumEntry}`;
+    msgEl.textContent =
+      error || (live ? 'Hora atual · chegou antes? Digite abaixo' : `Entradas de ${entryWindow.minimumEntry} a ${entryWindow.maximumEntry}`);
 
-    if (result?.valid) {
+    if (fixedExit) {
+      resultEl.classList.remove('is-empty');
+      resultEl.innerHTML = `
+        <span class="display__result-label">Sua saída</span>
+        <strong class="display__result-time is-fixed" data-testid="display-exit">${fixedExit}</strong>
+        <span class="display__result-detail">Após ${entryWindow.maximumEntry}, vale o horário fixo de saída</span>`;
+    } else if (result?.valid) {
       resultEl.classList.remove('is-empty');
       resultEl.innerHTML = `
         <span class="display__result-label">Sua saída</span>
         <strong class="display__result-time" data-testid="display-exit">${calculateExit(result.value)}</strong>
         <span class="display__result-detail">Entrada ${result.value} + ${formatDuration(RULES.dailyWorkMinutes)} de jornada + ${formatDuration(RULES.breakMinutes)} de intervalo</span>
-        ${nowNote ? `<span class="display__result-note">${nowNote}</span>` : ''}`;
+        ${note ? `<span class="display__result-note">${note}</span>` : ''}`;
     } else {
       resultEl.classList.add('is-empty');
       resultEl.innerHTML = `${icon('clock', 64)}<p>Informe a hora de chegada<br />para ver o horário de saída.</p>`;
     }
+  }
+
+  /** Faixa com as entradas dos últimos 5 minutos e a saída de cada uma. @param {string | null} selected */
+  function renderRecent(selected) {
+    recentEl.innerHTML = recentEntries(new Date(), entryWindow)
+      .map(
+        (r) => `<li class="${r.entry === selected ? 'is-current' : ''}">
+          <span>${r.entry}</span>${icon('arrow-right', 18)}<strong>${r.exit}</strong></li>`,
+      )
+      .join('');
   }
 
   function scheduleIdleReset() {
@@ -146,6 +199,7 @@ export async function renderDisplay(container) {
     clockEl.dataset.seconds = pad(now.getSeconds());
     const date = dateFormat.format(now);
     dateEl.textContent = date.charAt(0).toUpperCase() + date.slice(1);
+    if (liveMinute !== clockEl.textContent) render();
 
     const state = displayState(now, entryWindow);
     const key = state.phase === 'open' ? `open-${state.entry}` : state.phase;

@@ -125,3 +125,25 @@ export function displayState(date, entryWindow = DEFAULT_WINDOW) {
   if (now > max) return { phase: 'closed', lastExit };
   return { phase: 'open', entry: formatTime(Math.max(min, now)), lastExit };
 }
+
+/**
+ * Entradas dos últimos `count` minutos até agora (incluindo o minuto atual), sempre dentro da janela:
+ * antes do início mostra os primeiros minutos (07:00–07:04); depois do limite, os últimos (08:26–08:30).
+ * @param {Date} date
+ * @param {EntryWindow} [entryWindow]
+ * @param {number} [count]
+ * @returns {{ entry: string, exit: string }[]}
+ */
+export function recentEntries(date, entryWindow = DEFAULT_WINDOW, count = 5) {
+  const min = parseTime(entryWindow.minimumEntry);
+  const max = parseTime(entryWindow.maximumEntry);
+  const now = date.getHours() * 60 + date.getMinutes();
+  const end = Math.min(max, Math.max(min + count - 1, now));
+  const start = Math.max(min, end - count + 1);
+  const rows = [];
+  for (let minute = start; minute <= end; minute += 1) {
+    const entry = formatTime(minute);
+    rows.push({ entry, exit: calculateExit(entry) });
+  }
+  return rows;
+}

@@ -1,6 +1,6 @@
 {
-  "name": "Jornada 42h",
-  "short_name": "Jornada 42h",
+  "name": "Zire Timer",
+  "short_name": "Zire Timer",
   "description": "Descubra seu horário de saída na jornada de 42 horas semanais.",
   "id": "./",
   "start_url": "./index.html#/dashboard",

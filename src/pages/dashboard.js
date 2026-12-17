@@ -18,7 +18,7 @@ export async function renderDashboard(container) {
 
   container.innerHTML = `
     <header class="page-header">
-      <h1 data-testid="greeting">${firstName ? `Olá, ${escapeHtml(firstName)}!` : 'Olá! Bem-vindo ao Jornada 42h.'}</h1>
+      <h1 data-testid="greeting">${firstName ? `Olá, ${escapeHtml(firstName)}!` : 'Olá! Bem-vindo ao Zire Timer.'}</h1>
       <p>Informe seu horário de entrada para ver a saída prevista.</p>
     </header>
 
