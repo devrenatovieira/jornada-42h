@@ -48,8 +48,10 @@ test('serviços de push aceitos', () => {
     'https://updates.push.services.mozilla.com/wpush/v2/x',
     'https://wns2-bl2p.notify.windows.com/w/?token=x',
     'https://web.push.apple.com/x',
+    'https://jmt17.google.com/fcm/send/x',
   ]) assert.ok(isAllowedPushEndpoint(url), url);
   assert.equal(isAllowedPushEndpoint('https://fcm.googleapis.com.evil.com/x'), false);
+  assert.equal(isAllowedPushEndpoint('https://jmt17.google.com.evil.com/x'), false);
 });
 
 test('texto da notificação', () => {

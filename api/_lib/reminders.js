@@ -12,7 +12,7 @@ export const MAX_AHEAD_MS = 16 * 60 * 60 * 1000;
 export const MAX_LATE_MS = 2 * 60 * 1000;
 
 /** Serviços de push dos navegadores (Chrome/Edge/Android, Firefox, Windows, Safari/iOS). */
-const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /(^|\.)push\.services\.mozilla\.com$/, /(^|\.)notify\.windows\.com$/, /(^|\.)push\.apple\.com$/];
+const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /^jmt\d+\.google\.com$/, /(^|\.)push\.services\.mozilla\.com$/, /(^|\.)notify\.windows\.com$/, /(^|\.)push\.apple\.com$/];
 
 const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?Z$/;
 const LABEL = /^([01]\d|2[0-3]):[0-5]\d$/;
