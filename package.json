@@ -15,5 +15,9 @@
     "@playwright/test": "^1.66.0",
     "lucide": "^1.92.0"
   },
-  "private": true
+  "private": true,
+  "dependencies": {
+    "@vercel/queue": "^0.12.1",
+    "web-push": "^4.0.0"
+  }
 }

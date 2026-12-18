@@ -390,6 +390,24 @@ a {
   color: var(--muted);
 }
 
+/* Lembretes de saída */
+.reminders {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.reminders__text {
+  display: grid;
+  gap: 4px;
+}
+.reminders h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.reminders h2 .icon {
+  color: var(--primary);
+}
+
 /* Últimas consultas */
 .recent {
   list-style: none;
@@ -1191,10 +1209,6 @@ body.is-display .view {
   font-size: calc(var(--u) * 1.15);
   color: var(--d-muted);
 }
-.display__qr code {
-  font: 700 calc(var(--u) * 1.3) / 1.3 var(--font);
-  color: var(--d-lime);
-}
 
 /* Rodapé: assinatura + logos */
 .display__footer {
@@ -1336,6 +1350,9 @@ body.is-display .view {
   }
   .inline-form {
     flex-direction: column;
+  }
+  .reminders {
+    grid-template-columns: minmax(0, 1fr);
   }
   .window-form {
     grid-template-columns: 1fr 1fr;

@@ -8,7 +8,7 @@ const ICONS = [
   'LayoutDashboard', 'Table2', 'History', 'Settings', 'Minus', 'Plus', 'Copy', 'Trash2', 'Download',
   'Sun', 'Moon', 'Search', 'Lock', 'LogIn', 'LogOut', 'Coffee', 'Briefcase', 'CalendarDays',
   'CircleCheck', 'CircleX', 'Info', 'TriangleAlert', 'X', 'ArrowRight', 'Save', 'Clock',
-  'Maximize', 'Minimize', 'Delete', 'Smartphone', 'Monitor',
+  'Maximize', 'Minimize', 'Delete', 'Smartphone', 'Monitor', 'Bell', 'BellOff', 'BellRing',
 ];
 
 const toKebab = (name) => name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').replace(/([A-Za-z])(\d)/g, '$1-$2').toLowerCase();

@@ -384,3 +384,90 @@ test.describe('Painel (display)', () => {
     await expect(page.getByTestId('recent-entries').locator('li').last()).toContainText('08:30');
   });
 });
+
+test('lembretes de saída: ativa, agenda 17:06 em UTC e desativa', async ({ page }) => {
+  // Push real depende do serviço do navegador: aqui a permissão e a inscrição são simuladas.
+  await page.addInitScript(() => {
+    Object.defineProperty(Notification, 'permission', { get: () => (window.__perm ?? 'default') });
+    Notification.requestPermission = async () => (window.__perm = 'granted');
+    const fake = { toJSON: () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/teste', keys: { p256dh: 'BPk', auth: 'au' } }), unsubscribe: async () => true };
+    PushManager.prototype.getSubscription = async () => (window.__subscribed ? fake : null);
+    PushManager.prototype.subscribe = async () => ((window.__subscribed = true), fake);
+  });
+  /** @type {any[]} */
+  const requests = [];
+  await page.route('**/api/push-key', (route) => route.fulfill({ json: { publicKey: 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U' } }));
+  await page.route('**/api/reminders', async (route) => {
+    requests.push(route.request().postDataJSON());
+    await route.fulfill({ status: 201, json: { scheduled: [10, 5, 2, 1] } });
+  });
+  const d = new Date();
+  d.setHours(7, 45, 0, 0);
+  await page.clock.setFixedTime(d);
+  await openApp(page);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+
+  await expect(page.getByTestId('reminders')).toContainText('10, 5, 2 e 1 minuto antes');
+  await page.getByTestId('entry-input').fill('07:42');
+  await page.getByRole('button', { name: 'Avisar antes da saída' }).click();
+  await expect(page.getByTestId('reminders')).toContainText('saída das 17:06');
+  expect(requests).toHaveLength(1);
+  const expected = new Date(d);
+  expected.setHours(17, 6, 0, 0);
+  expect(requests[0]).toMatchObject({ exitLabel: '17:06', exitAt: expected.toISOString() });
+  expect(requests[0].exitAt.endsWith('Z')).toBe(true);
+  expect(requests[0].subscription.endpoint).toContain('fcm.googleapis.com');
+
+  await page.getByRole('button', { name: 'Desativar' }).click();
+  await expect(page.getByRole('button', { name: 'Avisar antes da saída' })).toBeVisible();
+});
+
+test('painel: horário digitado volta para a hora atual 1 minuto após a última edição', async ({ page }) => {
+  const d = new Date();
+  d.setHours(7, 20, 0, 0);
+  await page.clock.install({ time: d });
+  await openApp(page, '/painel');
+  await page.keyboard.type('0715');
+  await expect(page.getByTestId('display-value')).toHaveText('07:15');
+  await page.clock.runFor(30_000);
+  await page.keyboard.press('Backspace');
+  await page.keyboard.type('2'); // editou de novo: o minuto recomeça
+  await expect(page.getByTestId('display-value')).toHaveText('07:12');
+  await page.clock.runFor(55_000);
+  await expect(page.getByTestId('display-value')).toHaveText('07:12');
+  await page.clock.runFor(6_000);
+  await expect(page.getByTestId('display-value')).toHaveText('07:21');
+  await expect(page.locator('.display__qr code')).toHaveCount(0);
+});
+
+test('service worker: push mostra o aviso e descarta o de um horário antigo', async ({ page, context }) => {
+  await context.grantPermissions(['notifications']);
+  await openApp(page);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  const cdp = await context.newCDPSession(page);
+  /** @type {string} */
+  const registrationId = await new Promise((resolve) => {
+    cdp.on('ServiceWorker.workerRegistrationUpdated', ({ registrations }) => {
+      const reg = registrations.find((r) => !r.isDeleted);
+      if (reg) resolve(reg.registrationId);
+    });
+    void cdp.send('ServiceWorker.enable');
+  });
+  const origin = new URL(page.url()).origin;
+  const push = (data) => cdp.send('ServiceWorker.deliverPushMessage', { origin, registrationId, data: JSON.stringify(data) });
+  const titles = () =>
+    page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => `${n.tag}|${n.title}|${n.body}`));
+
+  // Lembrete vigente = "atual": o aviso aparece.
+  await page.evaluate(async () => {
+    const cache = await caches.open('zire-reminder-state');
+    await cache.put('/__reminder-state.json', new Response(JSON.stringify({ id: 'atual', exitAt: new Date().toISOString() })));
+  });
+  await push({ id: 'atual', title: 'Faltam 5 minutos para a sua saída', body: 'Bata o ponto de saída às 17:06.', minutesLeft: 5 });
+  await expect.poll(titles).toEqual(['zire-exit|Faltam 5 minutos para a sua saída|Bata o ponto de saída às 17:06.']);
+
+  // Aviso de um agendamento antigo: não substitui o vigente.
+  await push({ id: 'antigo', title: 'Faltam 2 minutos para a sua saída', body: 'Bata o ponto de saída às 16:50.', minutesLeft: 2 });
+  await page.waitForTimeout(500);
+  expect(await titles()).toEqual(['zire-exit|Faltam 5 minutos para a sua saída|Bata o ponto de saída às 17:06.']);
+});

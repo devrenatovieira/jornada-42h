@@ -8,8 +8,8 @@ import { validateEntry } from '../core/validation.js';
 import { getEntryWindow } from '../database/settingsRepository.js';
 import { icon } from '../ui/dom.js';
 
-/** Sem interação por este tempo, o painel volta ao estado inicial para a próxima pessoa. */
-const IDLE_RESET_MS = 30_000;
+/** Horário digitado à mão volta para a hora atual 1 minuto depois da última edição. */
+const IDLE_RESET_MS = 60_000;
 const APP_URL = 'jornada-42h.vercel.app';
 /** Os primeiros quadros do vídeo do Zire são um flash branco: o loop recomeça depois dele. */
 const VIDEO_START = 0.4;
@@ -70,7 +70,6 @@ export async function renderDisplay(container) {
             <div>
               <strong>${icon('smartphone', 22)} Consulte no celular</strong>
               <span>Aponte a câmera para o QR code</span>
-              <code>${APP_URL}</code>
             </div>
           </div>
         </aside>

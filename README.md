@@ -1,7 +1,7 @@
 # Zire Timer
 
 Descubra seu horário de saída em segundos na jornada de **42 horas semanais**.
-Funciona inteiramente no navegador: **sem backend, sem login, sem envio de dados**. Tudo fica salvo no próprio dispositivo (IndexedDB) e o app funciona **offline** (PWA).
+Funciona no navegador, **sem login**: consultas e histórico ficam só no próprio dispositivo (IndexedDB) e o app funciona **offline** (PWA). O único dado enviado ao servidor é opcional: ao ativar os **lembretes de saída**, vão a inscrição de push do navegador e o horário de saída do dia (nada é gravado em banco).
 
 > **Regra principal:** `SAÍDA = ENTRADA + 09:24` (8h24 de jornada efetiva + 1h de intervalo).
 > Entrada permitida de **07:00 a 08:30** por padrão (ajustável em Configurações), de segunda a sexta-feira. Exemplo: 07:42 → 17:06.
@@ -34,7 +34,17 @@ Abra **https://jornada-42h.vercel.app/painel** no display (redireciona para `#/p
 - Após **08:30** o botão some e aparece o aviso de **saída fixa 17:54** (08:30 + 9h24).
 - QR code (`assets/qrcode.svg`) para abrir o app no celular. Para regenerar: `npx qrcode@1.5.4 -t svg -e M -q 2 -d 005b35 -l ffffff -o assets/qrcode.svg "https://jornada-42h.vercel.app/"`.
 - Logos Transire e Amazonas Inovare (`assets/brand/`) e assinatura do Time de Desenvolvimento de Novos Projetos.
-- Nada é salvo no histórico (aparelho coletivo); após 30 s sem uso o painel limpa a consulta.
+- Nada é salvo no histórico (aparelho coletivo). Um horário digitado à mão volta para a hora atual 1 minuto depois da última edição.
+
+## Lembretes de saída (notificações)
+
+No **Início**, toque em **Avisar antes da saída** e permita as notificações. A cada consulta, o app agenda avisos **10, 5, 2 e 1 minuto antes** da saída, que chegam **mesmo com o site fechado**.
+
+- Como funciona: o navegador assina o Web Push (chaves VAPID) → `POST /api/reminders` valida o pedido (saída em UTC, serviço de push conhecido) e publica 4 mensagens com atraso no **Vercel Queues** (tópico `exit-reminders`) → na hora, `api/queues/exit-reminder.js` envia o push → o Service Worker mostra a notificação. Se o horário for corrigido, os avisos do agendamento antigo são descartados.
+- Variáveis de ambiente (Vercel, produção): `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (sensível), `VAPID_SUBJECT`.
+- **Celular Android / PC (Chrome, Edge, Firefox):** funciona com a aba fechada; no PC o navegador precisa estar em execução (pode ficar em segundo plano).
+- **iPhone/iPad:** só com o app instalado (Compartilhar → Adicionar à Tela de Início, iOS 16.4+).
+- O painel coletivo (`/painel`) não agenda lembretes.
 
 ## Como instalar
 

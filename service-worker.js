@@ -6,7 +6,7 @@
  * Ao alterar qualquer arquivo da aplicação, incremente CACHE_VERSION.
  * O teste tests/unit/precache.test.js garante que todo arquivo da aplicação esteja nesta lista.
  */
-const CACHE_VERSION = 'v2.3.0';
+const CACHE_VERSION = 'v2.4.0';
 const CACHE_NAME = `jornada42h-${CACHE_VERSION}`;
 
 const PRECACHE_URLS = [
@@ -34,6 +34,7 @@ const PRECACHE_URLS = [
   './src/database/usersRepository.js',
   './src/services/backup.js',
   './src/services/theme.js',
+  './src/services/reminders.js',
   './src/ui/dialog.js',
   './src/ui/dom.js',
   './src/ui/entry-picker.js',
@@ -69,6 +70,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return; // nunca intercepta/armazena terceiros
+  if (url.pathname.startsWith('/api/')) return; // API sempre na rede
   // Vídeo usa requisições parciais (Range): deixa o navegador buscar direto da rede.
   if (request.headers.has('range')) return;
 
@@ -91,5 +93,62 @@ self.addEventListener('fetch', (event) => {
         return response;
       });
     }),
+  );
+});
+
+// ---------- Lembretes de saída (Web Push) ----------
+// O app grava em Cache Storage o lembrete vigente ({ id, exitAt }); avisos de um agendamento antigo
+// (horário corrigido) chegam com outro id e são descartados. O navegador exige que todo push
+// mostre uma notificação, então o descarte mostra uma silenciosa e a fecha em seguida.
+const REMINDER_STATE = { cache: 'zire-reminder-state', url: '/__reminder-state.json' };
+
+async function currentReminderId() {
+  try {
+    const response = await (await caches.open(REMINDER_STATE.cache)).match(REMINDER_STATE.url);
+    return response ? (await response.json()).id : null;
+  } catch {
+    return null;
+  }
+}
+
+self.addEventListener('push', (event) => {
+  event.waitUntil(
+    (async () => {
+      /** @type {{ id?: string, title?: string, body?: string, minutesLeft?: number }} */
+      let data = {};
+      try {
+        data = event.data ? event.data.json() : {};
+      } catch {
+        data = { body: event.data ? event.data.text() : '' };
+      }
+      const current = await currentReminderId();
+      if (data.id && current && data.id !== current) {
+        await self.registration.showNotification('Zire Timer', { tag: 'zire-stale', silent: true });
+        (await self.registration.getNotifications({ tag: 'zire-stale' })).forEach((n) => n.close());
+        return;
+      }
+      await self.registration.showNotification(data.title || 'Zire Timer', {
+        body: data.body || 'Hora de bater o ponto de saída.',
+        tag: 'zire-exit',
+        renotify: true,
+        requireInteraction: (data.minutesLeft ?? 10) <= 2,
+        icon: './assets/icons/icon-192.png',
+        badge: './assets/icons/icon-192.png',
+        lang: 'pt-BR',
+        data: { url: '/#/dashboard' },
+      });
+    })(),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const open = windows.find((w) => new URL(w.url).origin === self.location.origin);
+      if (open) return open.focus();
+      return self.clients.openWindow(event.notification.data?.url || '/');
+    })(),
   );
 });

@@ -7,6 +7,7 @@ import { validateEntry } from '../core/validation.js';
 import { icon, escapeHtml, copyText } from '../ui/dom.js';
 import { createEntryPicker } from '../ui/entry-picker.js';
 import { toast, errorMessage } from '../ui/toast.js';
+import { reminderStatus, enableReminders, disableReminders, scheduleExitReminders } from '../services/reminders.js';
 
 /** Tempo sem alterações até a consulta ir para o histórico. */
 const SAVE_DELAY_MS = 1200;
@@ -33,6 +34,8 @@ export async function renderDashboard(container) {
       <div class="consult__result" data-testid="result" aria-live="polite"></div>
     </section>
 
+    <section class="card reminders" data-testid="reminders" aria-live="polite"></section>
+
     <section class="card">
       <div class="card__header">
         <h2>Últimas consultas</h2>
@@ -43,6 +46,9 @@ export async function renderDashboard(container) {
 
   const resultBox = /** @type {HTMLElement} */ (container.querySelector('.consult__result'));
   const recentBox = /** @type {HTMLElement} */ (container.querySelector('[data-recent]'));
+  const remindersBox = /** @type {HTMLElement} */ (container.querySelector('.reminders'));
+  /** @type {string | null} saída com lembretes agendados nesta visita */
+  let remindedExit = null;
   /** @type {string | null} */
   let current = null;
   /** @type {string | null} última entrada enviada ao histórico (não salva de novo sem alteração) */
@@ -80,6 +86,44 @@ export async function renderDashboard(container) {
       : `<p class="muted">Nenhuma consulta ainda. As consultas são salvas automaticamente.</p>`;
   }
 
+  function renderReminders() {
+    const status = reminderStatus();
+    const text = {
+      on: remindedExit
+        ? `Você será avisado 10, 5, 2 e 1 minuto antes da saída das <strong>${remindedExit}</strong>, mesmo com o site fechado.`
+        : 'Ativos: ao consultar seu horário, você recebe avisos 10, 5, 2 e 1 minuto antes da saída, mesmo com o site fechado.',
+      off: 'Receba uma notificação 10, 5, 2 e 1 minuto antes de bater o ponto de saída, mesmo com o site fechado.',
+      denied: 'As notificações estão bloqueadas neste navegador. Libere nas configurações do site para receber os avisos.',
+      'ios-install': 'No iPhone, toque em Compartilhar → <strong>Adicionar à Tela de Início</strong> e abra o app por lá para receber os avisos.',
+      unsupported: 'Este navegador não permite notificações de lembrete.',
+    }[status];
+    const action =
+      status === 'on'
+        ? `<button type="button" class="btn btn--ghost" data-reminders="off">${icon('bell-off', 16)} Desativar</button>`
+        : status === 'off'
+          ? `<button type="button" class="btn btn--primary" data-reminders="on">${icon('bell', 16)} Avisar antes da saída</button>`
+          : '';
+    remindersBox.innerHTML = `
+      <div class="reminders__text">
+        <h2>${icon(status === 'on' ? 'bell-ring' : 'bell', 18)} Lembretes de saída</h2>
+        <p class="muted">${text}</p>
+      </div>
+      ${action}`;
+  }
+
+  /** Agenda os avisos da saída de hoje (só se os lembretes estiverem ativos). @param {string} entry */
+  async function remind(entry) {
+    try {
+      const scheduled = await scheduleExitReminders(entry);
+      if (scheduled) {
+        remindedExit = scheduled.exitLabel;
+        renderReminders();
+      }
+    } catch (error) {
+      toast(errorMessage(error), 'error');
+    }
+  }
+
   /** Salva a consulta atual no histórico (Enter, toque numa consulta recente ou após SAVE_DELAY_MS). */
   function persist(entry = current) {
     clearTimeout(timer);
@@ -89,6 +133,7 @@ export async function renderDashboard(container) {
       try {
         await saveQuery(entry);
         renderRecent(await listHistory(5));
+        void remind(entry);
       } catch (error) {
         lastSaved = null;
         toast(errorMessage(error), 'error');
@@ -112,6 +157,26 @@ export async function renderDashboard(container) {
   });
   container.querySelector('.consult__picker')?.append(picker.element);
   renderRecent(recent);
+  renderReminders();
+  remindersBox.addEventListener('click', async (e) => {
+    const button = /** @type {HTMLButtonElement | null} */ (/** @type {HTMLElement} */ (e.target).closest('[data-reminders]'));
+    if (!button) return;
+    button.disabled = true;
+    try {
+      if (button.dataset.reminders === 'on') {
+        const status = await enableReminders();
+        if (status === 'on' && current) await remind(current);
+        else if (status === 'on') toast('Lembretes ativados.', 'success');
+      } else {
+        await disableReminders();
+        remindedExit = null;
+        toast('Lembretes desativados.', 'success');
+      }
+    } catch (error) {
+      toast(errorMessage(error), 'error');
+    }
+    renderReminders();
+  });
   setTimeout(() => picker.focus(), 50);
 
   resultBox.addEventListener('click', async (e) => {
