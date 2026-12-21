@@ -399,7 +399,7 @@ test('lembretes de saída: ativa, agenda 17:06 em UTC e desativa', async ({ page
   await page.route('**/api/push-key', (route) => route.fulfill({ json: { publicKey: 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U' } }));
   await page.route('**/api/reminders', async (route) => {
     requests.push(route.request().postDataJSON());
-    await route.fulfill({ status: 201, json: { scheduled: [10, 5, 2, 1] } });
+    await route.fulfill({ status: 201, json: { scheduled: [10, 5, 2, 1, 0] } });
   });
   const d = new Date();
   d.setHours(7, 45, 0, 0);
@@ -407,9 +407,9 @@ test('lembretes de saída: ativa, agenda 17:06 em UTC e desativa', async ({ page
   await openApp(page);
   await page.evaluate(() => navigator.serviceWorker.ready);
 
-  await expect(page.getByTestId('reminders')).toContainText('10, 5, 2 e 1 minuto antes');
+  await expect(page.getByTestId('reminders')).toContainText('10, 5, 2 e 1 minuto antes e na hora');
   await page.getByTestId('entry-input').fill('07:42');
-  await page.getByRole('button', { name: 'Avisar antes da saída' }).click();
+  await page.getByRole('button', { name: 'Avisar na saída' }).click();
   await expect(page.getByTestId('reminders')).toContainText('saída das 17:06');
   expect(requests).toHaveLength(1);
   const expected = new Date(d);
@@ -419,7 +419,7 @@ test('lembretes de saída: ativa, agenda 17:06 em UTC e desativa', async ({ page
   expect(requests[0].subscription.endpoint).toContain('fcm.googleapis.com');
 
   await page.getByRole('button', { name: 'Desativar' }).click();
-  await expect(page.getByRole('button', { name: 'Avisar antes da saída' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Avisar na saída' })).toBeVisible();
 });
 
 test('painel: horário digitado volta para a hora atual 1 minuto após a última edição', async ({ page }) => {
@@ -470,4 +470,41 @@ test('service worker: push mostra o aviso e descarta o de um horário antigo', a
   await push({ id: 'antigo', title: 'Faltam 2 minutos para a sua saída', body: 'Bata o ponto de saída às 16:50.', minutesLeft: 2 });
   await page.waitForTimeout(500);
   expect(await titles()).toEqual(['zire-exit|Faltam 5 minutos para a sua saída|Bata o ponto de saída às 17:06.']);
+});
+
+test('timer regressivo: conta até a saída, avisa no fim e não reaproveita a entrada de outro dia', async ({ page }) => {
+  const errors = trackErrors(page);
+  const d = new Date();
+  d.setHours(17, 5, 50, 0);
+  await page.clock.install({ time: d });
+  await page.clock.pauseAt(new Date(d.getTime() + 1000)); // 17:05:51
+  await page.goto('/#/dashboard');
+  await page.clock.runFor(100);
+  await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
+  await consult(page, '08:00');
+  await expect(page.getByTestId('countdown')).toContainText('00:18:09');
+  await consult(page, '07:42');
+  await expect(page.locator('.recent__item')).toHaveCount(2);
+  await expect(page.getByTestId('countdown')).toContainText('00:00:09');
+  await page.clock.runFor(5_000);
+  await expect(page.getByTestId('countdown')).toContainText('00:00:04');
+  await expect(page.locator('.toast')).toHaveCount(0);
+  await page.clock.runFor(5_000);
+  await expect(page.getByTestId('countdown').locator('strong')).toHaveText('Turno finalizado');
+  await expect(page.getByTestId('countdown').locator('span')).toBeHidden();
+  await expect(page.locator('.toast')).toHaveText('Fim do turno! Bata o ponto de saída.');
+
+  // Dia seguinte: campo vazio, sem contagem da véspera.
+  d.setDate(d.getDate() + 1);
+  d.setHours(8, 0, 0, 0);
+  await page.clock.setFixedTime(d);
+  await page.reload();
+  await expect(page.locator('.recent__item')).toHaveCount(2);
+  await expect(page.getByTestId('entry-input')).toHaveValue('');
+  await expect(page.getByTestId('countdown')).toHaveCount(0);
+  // Mesma entrada da véspera: vale como consulta de hoje.
+  await consult(page, '07:42');
+  await expect(page.locator('.recent__item').first()).toContainText('Hoje');
+  await expect(page.getByTestId('countdown')).toContainText('09:06:00');
+  expect(errors).toEqual([]);
 });

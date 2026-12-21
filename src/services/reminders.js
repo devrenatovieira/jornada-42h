@@ -1,11 +1,11 @@
 /**
  * Lembretes de saída por notificação (Web Push): o servidor envia avisos 10, 5, 2 e 1 minuto antes
- * da saída, mesmo com o site fechado. Este módulo pede permissão, assina o push e agenda a saída do dia.
+ * e na hora da saída, mesmo com o site fechado. Este módulo pede permissão, assina o push e agenda a saída do dia.
  *
  * O lembrete "vigente" fica no Cache Storage (lido pelo Service Worker): se a pessoa corrigir o horário,
  * avisos do agendamento antigo chegam com outro id e são descartados.
  */
-import { calculateExit, parseTime } from '../core/calculations.js';
+import { calculateExit, exitDate } from '../core/calculations.js';
 
 const PREF_KEY = 'j42h:reminders';
 const STATE_CACHE = 'zire-reminder-state';
@@ -77,9 +77,8 @@ export async function disableReminders() {
 export async function scheduleExitReminders(entry, now = new Date()) {
   if (reminderStatus() !== 'on') return null;
   const exitLabel = calculateExit(entry);
-  const minutes = parseTime(exitLabel);
-  const exit = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Math.floor(minutes / 60), minutes % 60);
-  if (exit.getTime() <= now.getTime() + 60_000) return null;
+  const exit = exitDate(entry, now);
+  if (exit <= now) return null;
 
   const subscription = await getSubscription();
   const id = crypto.randomUUID();

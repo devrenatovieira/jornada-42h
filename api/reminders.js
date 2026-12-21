@@ -1,4 +1,4 @@
-/** POST /api/reminders — agenda os avisos de saída (10, 5, 2 e 1 min antes) no Vercel Queues. */
+/** POST /api/reminders — agenda os avisos de saída (10, 5, 2 e 1 min antes e na hora) no Vercel Queues. */
 import { send } from '@vercel/queue';
 import { REMINDER_TOPIC, planReminders, validateReminderRequest } from './_lib/reminders.js';
 

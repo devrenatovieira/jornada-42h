@@ -1,11 +1,11 @@
 /**
  * Regras dos lembretes de saída (módulo puro: roda na função da Vercel e nos testes do Node).
- * Avisos 10, 5, 2 e 1 minuto antes do horário de saída. Horários trafegam em UTC (ISO 8601 com "Z");
+ * Avisos 10, 5, 2 e 1 minuto antes e na hora da saída (0). Horários trafegam em UTC (ISO 8601 com "Z");
  * `exitLabel` ("17:06") é só o texto exibido, já no horário local de quem pediu.
  */
 
 export const REMINDER_TOPIC = 'exit-reminders';
-export const OFFSETS_MINUTES = Object.freeze([10, 5, 2, 1]);
+export const OFFSETS_MINUTES = Object.freeze([10, 5, 2, 1, 0]);
 /** Lembrete agendado para no máximo 16h à frente (a saída é sempre no mesmo dia). */
 export const MAX_AHEAD_MS = 16 * 60 * 60 * 1000;
 /** Aviso que chegaria mais de 2 min atrasado é descartado (já não serve). */
@@ -79,6 +79,7 @@ export function planReminders(exitAt, now) {
 
 /** Texto da notificação. @param {number} minutesLeft @param {string} exitLabel */
 export function reminderText(minutesLeft, exitLabel) {
+  if (minutesLeft === 0) return { title: 'Fim do turno!', body: `São ${exitLabel}. Bata o ponto de saída.` };
   const falta = minutesLeft === 1 ? 'Falta 1 minuto' : `Faltam ${minutesLeft} minutos`;
   return { title: `${falta} para a sua saída`, body: `Bata o ponto de saída às ${exitLabel}.` };
 }

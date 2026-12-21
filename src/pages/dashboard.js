@@ -1,5 +1,5 @@
 /** Dashboard: saudação, resumo da jornada, consulta da saída e últimas consultas. */
-import { RULES, STAY_MINUTES, calculateExit, formatDuration, formatDateBR, toISODate } from '../core/calculations.js';
+import { RULES, STAY_MINUTES, calculateExit, exitDate, formatCountdown, formatDuration, formatDateBR, toISODate } from '../core/calculations.js';
 import { getProfile } from '../database/usersRepository.js';
 import { saveQuery, listHistory } from '../database/historyRepository.js';
 import { getEntryWindow } from '../database/settingsRepository.js';
@@ -51,13 +51,30 @@ export async function renderDashboard(container) {
   let remindedExit = null;
   /** @type {string | null} */
   let current = null;
-  /** @type {string | null} última entrada enviada ao histórico (não salva de novo sem alteração) */
-  let lastSaved = recent[0]?.entry ?? null;
+  /** @type {string | null} última entrada enviada hoje ao histórico (não salva de novo sem alteração) */
+  let lastSaved = recent[0]?.date === toISODate(new Date()) ? recent[0].entry : null;
   let timer = 0;
+  /** @type {Date | null} instante da saída contado pelo timer regressivo */
+  let countdownEnd = null;
+  let countdownRunning = false;
   /** Gravações em fila: consultas confirmadas em sequência rápida não se perdem nem se embaralham. */
   let queue = Promise.resolve();
 
+  /** Atualiza o timer; calcula pelo relógio, então não atrasa com a aba em segundo plano. */
+  function tick() {
+    const box = resultBox.querySelector('[data-testid="countdown"]');
+    if (!box || !countdownEnd) return;
+    const left = countdownEnd.getTime() - Date.now();
+    const value = /** @type {HTMLElement} */ (box.querySelector('strong'));
+    value.textContent = left > 0 ? formatCountdown(left) : 'Turno finalizado';
+    /** @type {HTMLElement} */ (box.querySelector('span')).hidden = left <= 0;
+    if (left <= 0 && countdownRunning) toast('Fim do turno! Bata o ponto de saída.', 'info');
+    countdownRunning = left > 0;
+  }
+
   function renderResult() {
+    countdownRunning = false;
+    countdownEnd = current ? exitDate(current, new Date()) : null;
     if (!current) {
       resultBox.innerHTML = `<div class="exit exit--empty">${icon('clock', 28)}<p>A saída prevista aparece aqui.</p></div>`;
       return;
@@ -67,8 +84,10 @@ export async function renderDashboard(container) {
         <span class="exit__label">Saída prevista</span>
         <strong class="exit__time" data-testid="result-exit">${calculateExit(current)}</strong>
         <span class="exit__detail">${current} + ${formatDuration(RULES.dailyWorkMinutes)} de jornada + ${formatDuration(RULES.breakMinutes)} de intervalo (${formatDuration(STAY_MINUTES)})</span>
+        <div class="exit__countdown" role="timer" aria-live="off" data-testid="countdown"><span>Faltam para o fim do turno</span><strong></strong></div>
         <button type="button" class="btn btn--on-dark" data-copy>${icon('copy', 16)} Copiar</button>
       </div>`;
+    tick();
   }
 
   /** @param {import('../database/historyRepository.js').HistoryEntry[]} items */
@@ -90,9 +109,9 @@ export async function renderDashboard(container) {
     const status = reminderStatus();
     const text = {
       on: remindedExit
-        ? `Você será avisado 10, 5, 2 e 1 minuto antes da saída das <strong>${remindedExit}</strong>, mesmo com o site fechado.`
-        : 'Ativos: ao consultar seu horário, você recebe avisos 10, 5, 2 e 1 minuto antes da saída, mesmo com o site fechado.',
-      off: 'Receba uma notificação 10, 5, 2 e 1 minuto antes de bater o ponto de saída, mesmo com o site fechado.',
+        ? `Você será avisado 10, 5, 2 e 1 minuto antes e na hora da saída das <strong>${remindedExit}</strong>, mesmo com o site fechado.`
+        : 'Ativos: ao consultar seu horário, você recebe avisos 10, 5, 2 e 1 minuto antes e na hora da saída, mesmo com o site fechado.',
+      off: 'Receba uma notificação 10, 5, 2 e 1 minuto antes e na hora de bater o ponto de saída, mesmo com o site fechado.',
       denied: 'As notificações estão bloqueadas neste navegador. Libere nas configurações do site para receber os avisos.',
       'ios-install': 'No iPhone, toque em Compartilhar → <strong>Adicionar à Tela de Início</strong> e abra o app por lá para receber os avisos.',
       unsupported: 'Este navegador não permite notificações de lembrete.',
@@ -101,7 +120,7 @@ export async function renderDashboard(container) {
       status === 'on'
         ? `<button type="button" class="btn btn--ghost" data-reminders="off">${icon('bell-off', 16)} Desativar</button>`
         : status === 'off'
-          ? `<button type="button" class="btn btn--primary" data-reminders="on">${icon('bell', 16)} Avisar antes da saída</button>`
+          ? `<button type="button" class="btn btn--primary" data-reminders="on">${icon('bell', 16)} Avisar na saída</button>`
           : '';
     remindersBox.innerHTML = `
       <div class="reminders__text">
@@ -142,7 +161,7 @@ export async function renderDashboard(container) {
     return queue;
   }
 
-  // Pré-preenche com a última consulta só se ela couber na janela atual.
+  // Pré-preenche com a consulta de hoje (a de outro dia daria uma contagem errada), se couber na janela atual.
   const prefill = lastSaved && validateEntry(lastSaved, entryWindow).valid ? lastSaved : '';
   const picker = createEntryPicker({
     value: prefill,
@@ -191,6 +210,10 @@ export async function renderDashboard(container) {
     void persist(); // ação explícita: salva na hora (volta ao topo como consulta de hoje)
   });
 
-  // Ao sair da página, salva a consulta pendente.
-  return () => void persist();
+  const countdown = window.setInterval(tick, 1000);
+  // Ao sair da página, para o timer e salva a consulta pendente.
+  return () => {
+    clearInterval(countdown);
+    void persist();
+  };
 }

@@ -59,6 +59,22 @@ export function calculateExit(entry) {
   return formatTime(minutes + STAY_MINUTES);
 }
 
+/**
+ * Instante da saída de quem entrou em `entry` no dia de `day` (horário local).
+ * @param {string} entry
+ * @param {Date} day
+ */
+export function exitDate(entry, day) {
+  const minutes = parseTime(calculateExit(entry));
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(minutes / 60), minutes % 60);
+}
+
+/** Tempo restante "HH:MM:SS"; arredonda para cima, então só zera na hora exata. @param {number} ms */
+export function formatCountdown(ms) {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  return [Math.floor(total / 3600), Math.floor(total / 60) % 60, total % 60].map((n) => String(n).padStart(2, '0')).join(':');
+}
+
 /** Entrada mais tarde aceita numa janela: a saída precisa cair no mesmo dia (até 23:59). */
 export const LATEST_POSSIBLE_ENTRY = formatTime(24 * 60 - 1 - STAY_MINUTES); // 14:35
 

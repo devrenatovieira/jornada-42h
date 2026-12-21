@@ -14,7 +14,7 @@ Quatro áreas, nada além disso:
 
 | Área | O que faz |
 | --- | --- |
-| **Início** | Saudação, resumo (jornada diária 8h24 · intervalo 1h · semanal 42h), campo de entrada com a **saída prevista em destaque** e as últimas consultas. |
+| **Início** | Saudação, resumo (jornada diária 8h24 · intervalo 1h · semanal 42h), campo de entrada com a **saída prevista em destaque**, o **timer regressivo** até o fim do turno e as últimas consultas. |
 | **Tabela** | Todas as entradas da janela configurada (91 no padrão 07:00–08:30) com a saída de cada uma. Pesquisa e botão de copiar. |
 | **Histórico** | Consultas salvas (data, entrada, saída prevista), com exclusão. |
 | **Configurações** | Nome, horário de entrada (início e limite), tema claro/escuro, exportação em JSON e limpeza dos dados (com confirmação). |
@@ -38,9 +38,9 @@ Abra **https://jornada-42h.vercel.app/painel** no display (redireciona para `#/p
 
 ## Lembretes de saída (notificações)
 
-No **Início**, toque em **Avisar antes da saída** e permita as notificações. A cada consulta, o app agenda avisos **10, 5, 2 e 1 minuto antes** da saída, que chegam **mesmo com o site fechado**.
+No **Início**, toque em **Avisar na saída** e permita as notificações. A cada consulta, o app agenda avisos **10, 5, 2 e 1 minuto antes** e **na hora** da saída, que chegam **mesmo com o site fechado**.
 
-- Como funciona: o navegador assina o Web Push (chaves VAPID) → `POST /api/reminders` valida o pedido (saída em UTC, serviço de push conhecido) e publica 4 mensagens com atraso no **Vercel Queues** (tópico `exit-reminders`) → na hora, `api/queues/exit-reminder.js` envia o push → o Service Worker mostra a notificação. Se o horário for corrigido, os avisos do agendamento antigo são descartados.
+- Como funciona: o navegador assina o Web Push (chaves VAPID) → `POST /api/reminders` valida o pedido (saída em UTC, serviço de push conhecido) e publica 5 mensagens com atraso no **Vercel Queues** (tópico `exit-reminders`) → na hora, `api/queues/exit-reminder.js` envia o push → o Service Worker mostra a notificação. Se o horário for corrigido, os avisos do agendamento antigo são descartados.
 - Variáveis de ambiente (Vercel, produção): `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (sensível), `VAPID_SUBJECT`.
 - **Celular Android / PC (Chrome, Edge, Firefox):** funciona com a aba fechada; no PC o navegador precisa estar em execução (pode ficar em segundo plano).
 - **iPhone/iPad:** só com o app instalado (Compartilhar → Adicionar à Tela de Início, iOS 16.4+).

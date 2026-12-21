@@ -8,17 +8,18 @@ const subscription = { endpoint: 'https://fcm.googleapis.com/fcm/send/abc123', k
 const valid = { id: '0b7c5f1e-1111-4a2b-9c3d-123456789abc', exitAt: '2026-12-18T21:06:00.000Z', exitLabel: '17:06', subscription };
 
 describe('planReminders', () => {
-  test('agenda 10, 5, 2 e 1 minuto antes da saída', () => {
+  test('agenda 10, 5, 2 e 1 minuto antes e na hora da saída', () => {
     assert.deepEqual(planReminders(valid.exitAt, NOW), [
       { minutesLeft: 10, sendAt: '2026-12-18T20:56:00.000Z', delaySeconds: 35760 },
       { minutesLeft: 5, sendAt: '2026-12-18T21:01:00.000Z', delaySeconds: 36060 },
       { minutesLeft: 2, sendAt: '2026-12-18T21:04:00.000Z', delaySeconds: 36240 },
       { minutesLeft: 1, sendAt: '2026-12-18T21:05:00.000Z', delaySeconds: 36300 },
+      { minutesLeft: 0, sendAt: '2026-12-18T21:06:00.000Z', delaySeconds: 36360 },
     ]);
   });
   test('pula avisos que já passaram', () => {
     const now = Date.parse('2026-12-18T21:03:00Z');
-    assert.deepEqual(planReminders(valid.exitAt, now).map((r) => r.minutesLeft), [2, 1]);
+    assert.deepEqual(planReminders(valid.exitAt, now).map((r) => r.minutesLeft), [2, 1, 0]);
   });
 });
 
@@ -57,4 +58,5 @@ test('serviços de push aceitos', () => {
 test('texto da notificação', () => {
   assert.deepEqual(reminderText(10, '17:06'), { title: 'Faltam 10 minutos para a sua saída', body: 'Bata o ponto de saída às 17:06.' });
   assert.equal(reminderText(1, '17:06').title, 'Falta 1 minuto para a sua saída');
+  assert.deepEqual(reminderText(0, '17:06'), { title: 'Fim do turno!', body: 'São 17:06. Bata o ponto de saída.' });
 });

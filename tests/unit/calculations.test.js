@@ -155,3 +155,12 @@ describe('Painel: últimos 5 minutos de entrada', () => {
     assert.deepEqual(entries('09:15'), ['08:26', '08:27', '08:28', '08:29', '08:30']);
   });
 });
+
+test('timer regressivo: instante da saída e formato', async () => {
+  const { exitDate, formatCountdown } = await import('../../src/core/calculations.js');
+  assert.equal(exitDate('07:42', new Date(2026, 11, 21, 8, 0)).getTime(), new Date(2026, 11, 21, 17, 6).getTime());
+  assert.equal(formatCountdown(9 * 3_600_000 + 6 * 60_000), '09:06:00');
+  assert.equal(formatCountdown(1), '00:00:01');
+  assert.equal(formatCountdown(0), '00:00:00');
+  assert.equal(formatCountdown(-5000), '00:00:00');
+});
