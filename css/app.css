@@ -1303,6 +1303,7 @@ body.is-home .view {
 }
 .home__header .display__clock {
   justify-items: end;
+  margin-left: auto;
 }
 .home__header .display__time {
   font-size: calc(var(--u) * 4.6);
@@ -1382,16 +1383,124 @@ body.is-home .view {
 .home .display__notice-label {
   font-size: 15px;
 }
-.home__countdown {
+.home__exit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4px 16px;
+}
+.home .display__result-time {
+  font-size: calc(var(--u) * 5.4);
+}
+
+/* Timer em círculo (cores definidas por hora do dia em countdown-ring.js) */
+.ring {
+  position: relative;
   display: grid;
-  gap: 2px;
-  margin-top: 8px;
+  place-items: center;
+  width: min(100%, var(--ring-size, calc(var(--u) * 21)));
+  aspect-ratio: 1;
+  container-type: inline-size;
+}
+.ring::before {
+  content: '';
+  position: absolute;
+  inset: 4%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, transparent 45%, var(--ring-from) 82%, transparent);
+  opacity: 0.2;
+}
+.ring__svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.ring__from {
+  stop-color: var(--ring-from);
+}
+.ring__to {
+  stop-color: var(--ring-to);
+}
+.ring__track,
+.ring__arc {
+  fill: none;
+  stroke-width: 13;
+}
+.ring__track {
+  stroke: rgba(0, 0, 0, 0.28);
+}
+.ring__arc {
+  stroke-linecap: round;
+  stroke-dasharray: 100 100;
+  transition: stroke-dashoffset 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ring__head {
+  transform-origin: 120px 120px;
+  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ring__halo {
+  fill: var(--ring-to);
+  opacity: 0.35;
+}
+.ring__dot {
+  fill: #fff;
+}
+.ring__tick {
+  stroke: var(--ring-to);
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: 0.16;
+  transition: opacity 0.5s;
+}
+.ring__tick.is-on {
+  opacity: 0.9;
+}
+.ring__center {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 1cqw;
+  width: 66%;
+  text-align: center;
+}
+.ring__icon .icon {
+  display: block;
+  width: 9cqw;
+  height: 9cqw;
+  color: var(--ring-to);
+}
+.ring__center span {
+  max-width: 16ch;
+  font-size: max(12px, 4.6cqw);
+  line-height: 1.25;
   color: var(--d-muted);
 }
-.home__countdown strong {
-  font-size: calc(var(--u) * 2.8);
-  line-height: 1.2;
+.ring__center strong {
+  font-size: 14cqw;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
   color: var(--d-text);
+}
+.ring.is-done strong {
+  font-size: 10.5cqw;
+}
+.ring.is-done .ring__head {
+  display: none;
+}
+.ring.is-final::before,
+.ring.is-done::before {
+  animation: ring-pulse 2s ease-in-out infinite;
+}
+@keyframes ring-pulse {
+  50% {
+    opacity: 0.5;
+    transform: scale(1.05);
+  }
 }
 .home .summary {
   grid-template-columns: minmax(0, 1fr);
@@ -1546,6 +1655,7 @@ body.is-home .view {
   }
   .home__header .display__clock {
     justify-items: start;
+    margin-left: 0;
   }
   .home .display__footer {
     flex-direction: column;
@@ -1555,8 +1665,43 @@ body.is-home .view {
     height: 28px;
   }
   .home .display__result-time {
-    font-size: clamp(76px, 25vw, 120px);
+    font-size: clamp(64px, 20vw, 96px);
   }
+  .home .ring {
+    --ring-size: 300px;
+  }
+}
+
+/* Início em tela cheia: sem o menu, o conteúdo ocupa a tela toda. */
+:fullscreen body.is-home .app {
+  display: block;
+}
+:fullscreen body.is-home .ring {
+  --ring-size: 35vh;
+}
+/* Notebook: o timer fica com o espaço das últimas consultas, e tudo cabe sem rolagem. */
+@media (min-width: 1181px) and (max-height: 960px) {
+  :fullscreen body.is-home .ring {
+    --ring-size: 37vh;
+  }
+  :fullscreen body.is-home .home__recent {
+    display: none;
+  }
+  :fullscreen body.is-home .home__center {
+    grid-template-rows: minmax(0, 1fr);
+  }
+}
+@media (max-width: 1180px) {
+  :fullscreen body.is-home .ring {
+    --ring-size: 300px;
+  }
+}
+:fullscreen body.is-home .sidebar {
+  display: none;
+}
+:fullscreen body.is-home .view {
+  max-width: none;
+  padding-bottom: 24px;
 }
 
 @media (prefers-reduced-motion: reduce) {

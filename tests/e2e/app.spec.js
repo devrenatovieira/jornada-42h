@@ -536,6 +536,7 @@ test('timer regressivo: conta até a saída, avisa no fim e não reaproveita a e
   await expect(page.getByTestId('countdown')).toContainText('00:00:09');
   await page.clock.runFor(5_000);
   await expect(page.getByTestId('countdown')).toContainText('00:00:04');
+  await expect(page.locator('.ring__tick.is-on')).toHaveCount(4);
   await expect(page.locator('.toast')).toHaveCount(0);
   await page.clock.runFor(5_000);
   await expect(page.getByTestId('countdown').locator('strong')).toHaveText('Turno finalizado');
@@ -554,5 +555,41 @@ test('timer regressivo: conta até a saída, avisa no fim e não reaproveita a e
   await consult(page, '07:42');
   await expect(page.locator('.recent__item').first()).toContainText('Hoje');
   await expect(page.getByTestId('countdown')).toContainText('09:06:00');
+  // 09:06 de 09:24: o arco está quase cheio.
+  const offset = await page.locator('.ring__arc').evaluate((el) => Number(el.style.strokeDashoffset));
+  expect(offset).toBeCloseTo(100 * (1 - 546 / 564), 1);
+  expect(errors).toEqual([]);
+});
+
+test('início: tela cheia opcional esconde o menu e termina ao sair da página', async ({ page }) => {
+  const errors = trackErrors(page);
+  await openApp(page);
+  const isFull = () => page.evaluate(() => Boolean(document.fullscreenElement));
+  // Tocar na página não entra em tela cheia: só o botão.
+  await page.getByTestId('greeting').click();
+  expect(await isFull()).toBe(false);
+
+  await page.getByRole('button', { name: 'Tela cheia', exact: true }).click();
+  await expect(page.locator('.sidebar')).toBeHidden();
+  expect(await isFull()).toBe(true);
+  await page.getByRole('button', { name: 'Sair da tela cheia' }).click();
+  await expect(page.locator('.sidebar')).toBeVisible();
+  expect(await isFull()).toBe(false);
+
+  // Com o timer aberto, tudo cabe sem rolagem no notebook e na TV.
+  await consult(page, '07:42');
+  await expect(page.locator('.ring')).toBeVisible();
+  for (const [width, height] of [[1280, 720], [1920, 1080]]) {
+    if (await isFull()) await page.getByRole('button', { name: 'Sair da tela cheia' }).click();
+    await expect.poll(isFull).toBe(false);
+    await page.setViewportSize({ width, height });
+    await page.getByRole('button', { name: 'Tela cheia', exact: true }).click();
+    await expect(page.locator('.sidebar')).toBeHidden();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
+  }
+  await page.getByRole('link', { name: 'Ver histórico' }).click();
+  await expect(page.locator('h1')).toHaveText('Histórico');
+  await expect(page.locator('.sidebar')).toBeVisible();
+  await expect.poll(isFull).toBe(false);
   expect(errors).toEqual([]);
 });

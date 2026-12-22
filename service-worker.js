@@ -6,7 +6,7 @@
  * Ao alterar qualquer arquivo da aplicação, incremente CACHE_VERSION.
  * O teste tests/unit/precache.test.js garante que todo arquivo da aplicação esteja nesta lista.
  */
-const CACHE_VERSION = 'v2.6.0';
+const CACHE_VERSION = 'v2.7.1';
 const CACHE_NAME = `jornada42h-${CACHE_VERSION}`;
 
 const PRECACHE_URLS = [
@@ -39,6 +39,8 @@ const PRECACHE_URLS = [
   './src/ui/display-parts.js',
   './src/ui/dom.js',
   './src/ui/entry-picker.js',
+  './src/ui/fullscreen.js',
+  './src/ui/countdown-ring.js',
   './src/ui/icon-data.js',
   './src/ui/toast.js',
   './src/pages/dashboard.js',

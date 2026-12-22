@@ -2,7 +2,7 @@
  * Início: mesmo visual do painel, para uso pessoal. A chegada fica fixa no horário informado
  * (não acompanha o relógio, como no painel), com timer, lembretes e últimas consultas.
  */
-import { RULES, calculateExit, displayState, exitDate, formatCountdown, formatDuration, formatDateBR, toISODate } from '../core/calculations.js';
+import { RULES, calculateExit, displayState, exitDate, formatDuration, formatDateBR, toISODate } from '../core/calculations.js';
 import { getProfile } from '../database/usersRepository.js';
 import { saveQuery, listHistory } from '../database/historyRepository.js';
 import { getEntryWindow } from '../database/settingsRepository.js';
@@ -10,11 +10,15 @@ import { validateEntry } from '../core/validation.js';
 import { icon, escapeHtml, copyText } from '../ui/dom.js';
 import { createEntryPicker } from '../ui/entry-picker.js';
 import { brandLogos, brandVideo, clock, entryNotice, startBrandVideo, updateClock } from '../ui/display-parts.js';
+import { countdownRing, updateCountdownRing } from '../ui/countdown-ring.js';
+import { bindFullscreen, fullscreenButton } from '../ui/fullscreen.js';
 import { toast, errorMessage } from '../ui/toast.js';
 import { reminderStatus, enableReminders, disableReminders, scheduleExitReminders } from '../services/reminders.js';
 
 /** Tempo sem alterações até a consulta ir para o histórico. */
 const SAVE_DELAY_MS = 1200;
+/** Da entrada à saída (jornada + intervalo): o círculo do timer cheio. */
+const SHIFT_MS = (RULES.dailyWorkMinutes + RULES.breakMinutes) * 60_000;
 
 /** @type {import('../router.js').Route['render']} */
 export async function renderDashboard(container) {
@@ -32,6 +36,7 @@ export async function renderDashboard(container) {
           </div>
         </div>
         ${clock('home-clock')}
+        ${fullscreenButton()}
       </header>
 
       <div class="home__main">
@@ -42,7 +47,7 @@ export async function renderDashboard(container) {
 
         <div class="home__center">
           <section class="display__result" data-testid="result" aria-live="polite"></section>
-          <section class="home__panel">
+          <section class="home__panel home__recent">
             <div class="card__header">
               <h2>Últimas consultas</h2>
               <a href="#/historico" class="link">Ver histórico ${icon('arrow-right', 16)}</a>
@@ -72,6 +77,7 @@ export async function renderDashboard(container) {
   const nowBtn = /** @type {HTMLButtonElement} */ (root.querySelector('[data-now]'));
   const noticeBox = /** @type {HTMLElement} */ (root.querySelector('.display__notice'));
   startBrandVideo(root);
+  const unbindFullscreen = bindFullscreen(root);
   const resultBox = /** @type {HTMLElement} */ (container.querySelector('.display__result'));
   const recentBox = /** @type {HTMLElement} */ (container.querySelector('[data-recent]'));
   const remindersBox = /** @type {HTMLElement} */ (container.querySelector('.reminders'));
@@ -112,12 +118,11 @@ export async function renderDashboard(container) {
 
   /** Atualiza o timer; calcula pelo relógio, então não atrasa com a aba em segundo plano. */
   function tick() {
-    const box = resultBox.querySelector('[data-testid="countdown"]');
-    if (!box || !countdownEnd) return;
-    const left = countdownEnd.getTime() - Date.now();
-    const value = /** @type {HTMLElement} */ (box.querySelector('strong'));
-    value.textContent = left > 0 ? formatCountdown(left) : 'Turno finalizado';
-    /** @type {HTMLElement} */ (box.querySelector('span')).hidden = left <= 0;
+    const ring = /** @type {HTMLElement | null} */ (resultBox.querySelector('.ring'));
+    if (!ring || !countdownEnd) return;
+    const now = new Date();
+    const left = countdownEnd.getTime() - now.getTime();
+    updateCountdownRing(ring, { now, end: countdownEnd, totalMs: SHIFT_MS });
     if (left <= 0 && countdownRunning) toast('Fim do turno! Bata o ponto de saída.', 'info');
     countdownRunning = left > 0;
   }
@@ -132,10 +137,12 @@ export async function renderDashboard(container) {
       return;
     }
     resultBox.innerHTML = `
-      <span class="display__result-label">Sua saída</span>
-      <strong class="display__result-time" data-testid="result-exit">${calculateExit(current)}</strong>
+      <div class="home__exit">
+        <span class="display__result-label">Sua saída</span>
+        <strong class="display__result-time" data-testid="result-exit">${calculateExit(current)}</strong>
+      </div>
+      ${countdownRing()}
       <span class="display__result-detail">Entrada ${current} + ${formatDuration(RULES.dailyWorkMinutes)} de jornada + ${formatDuration(RULES.breakMinutes)} de intervalo</span>
-      <div class="home__countdown" role="timer" aria-live="off" data-testid="countdown"><span>Faltam para o fim do turno</span><strong></strong></div>
       <button type="button" class="btn btn--on-dark" data-copy>${icon('copy', 16)} Copiar</button>`;
     tick();
   }
@@ -274,6 +281,7 @@ export async function renderDashboard(container) {
   // Ao sair da página, para o timer e salva a consulta pendente.
   return () => {
     clearInterval(countdown);
+    unbindFullscreen();
     void persist();
   };
 }

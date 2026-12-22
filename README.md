@@ -14,7 +14,7 @@ Quatro áreas, nada além disso:
 
 | Área | O que faz |
 | --- | --- |
-| **Início** | Mesmo visual do painel, para uso pessoal: a chegada fica **fixa** no horário informado (digitado ou por **Cheguei agora**). Saudação, resumo (jornada diária 8h24 · intervalo 1h · semanal 42h), **saída em destaque**, o **timer regressivo** até o fim do turno e as últimas consultas. |
+| **Início** | Mesmo visual do painel, para uso pessoal: a chegada fica **fixa** no horário informado (digitado ou por **Cheguei agora**). Saudação, resumo (jornada diária 8h24 · intervalo 1h · semanal 42h), **saída em destaque**, o **timer regressivo em círculo** até o fim do turno (o arco encolhe, os traços marcam os segundos e as cores acompanham a hora do dia) e as últimas consultas. O botão no canto do cabeçalho abre em **tela cheia**, sem o menu (Esc ou o mesmo botão para sair; não aparece no iPhone, que não permite). |
 | **Tabela** | Todas as entradas da janela configurada (91 no padrão 07:00–08:30) com a saída de cada uma. Pesquisa e botão de copiar. |
 | **Histórico** | Consultas salvas (data, entrada, saída prevista), com exclusão. |
 | **Configurações** | Nome, horário de entrada (início e limite), tema claro/escuro, exportação em JSON e limpeza dos dados (com confirmação). |

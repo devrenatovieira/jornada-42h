@@ -8,6 +8,7 @@ import { validateEntry } from '../core/validation.js';
 import { getEntryWindow } from '../database/settingsRepository.js';
 import { icon } from '../ui/dom.js';
 import { brandLogos, brandVideo, clock, clockLabel, entryNotice, startBrandVideo, updateClock } from '../ui/display-parts.js';
+import { bindFullscreen, enterFullscreen, fullscreenButton } from '../ui/fullscreen.js';
 
 /** Horário digitado à mão volta para a hora atual 1 minuto depois da última edição. */
 const IDLE_RESET_MS = 60_000;
@@ -28,7 +29,7 @@ export async function renderDisplay(container) {
           </div>
         </div>
         ${clock('display-clock')}
-        <button type="button" class="display__fs" data-fullscreen aria-label="Tela cheia">${icon('maximize', 26)}</button>
+        ${fullscreenButton()}
       </header>
 
       <main class="display__main">
@@ -82,7 +83,6 @@ export async function renderDisplay(container) {
   const noticeEl = $('.display__notice');
   const recentEl = $('.display__recent-list');
   const nowBtn = $('[data-now]');
-  const fsBtn = $('[data-fullscreen]');
   startBrandVideo(root);
 
   let digits = '';
@@ -209,7 +209,6 @@ export async function renderDisplay(container) {
     else if (target.closest('[data-back]')) setDigits(digits.slice(0, -1));
     else if (target.closest('[data-clear]')) setDigits('');
     else if (target.closest('[data-now]')) onNow();
-    else if (target.closest('[data-fullscreen]')) void toggleFullscreen();
   });
 
   /** Teclado físico também funciona (números, Backspace, Esc). @param {KeyboardEvent} e */
@@ -223,23 +222,10 @@ export async function renderDisplay(container) {
   }
 
   // ---- Tela cheia e tela sempre ligada ----
-  async function toggleFullscreen() {
-    try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
-    } catch {
-      /* navegador recusou (ex.: sem gesto do usuário) */
-    }
-  }
-  function syncFullscreenButton() {
-    const full = Boolean(document.fullscreenElement);
-    fsBtn.innerHTML = icon(full ? 'minimize' : 'maximize', 26);
-    fsBtn.setAttribute('aria-label', full ? 'Sair da tela cheia' : 'Tela cheia');
-  }
   /** Primeiro toque no painel já entra em tela cheia (navegadores exigem um gesto). */
   function enterFullscreenOnce(/** @type {Event} */ e) {
     if (document.fullscreenElement || /** @type {HTMLElement} */ (e.target).closest('[data-fullscreen]')) return;
-    void document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
+    void enterFullscreen();
   }
 
   /** @type {WakeLockSentinel | null} */
@@ -254,7 +240,7 @@ export async function renderDisplay(container) {
   }
 
   document.addEventListener('keydown', onKey);
-  document.addEventListener('fullscreenchange', syncFullscreenButton);
+  const unbindFullscreen = bindFullscreen(root);
   document.addEventListener('visibilitychange', keepAwake);
   root.addEventListener('pointerdown', enterFullscreenOnce, { once: true });
   void keepAwake();
@@ -273,9 +259,8 @@ export async function renderDisplay(container) {
     clearInterval(ticker);
     clearTimeout(idleTimer);
     document.removeEventListener('keydown', onKey);
-    document.removeEventListener('fullscreenchange', syncFullscreenButton);
     document.removeEventListener('visibilitychange', keepAwake);
     void wakeLock?.release().catch(() => {});
-    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    unbindFullscreen();
   };
 }
