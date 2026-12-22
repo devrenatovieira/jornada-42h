@@ -12,6 +12,7 @@ import { icon, escapeHtml, copyText } from '../ui/dom.js';
 import { createEntryPicker } from '../ui/entry-picker.js';
 import { brandLogos, brandVideo, clock, entryNotice, startBrandVideo, updateClock } from '../ui/display-parts.js';
 import { countdownRing, updateCountdownRing } from '../ui/countdown-ring.js';
+import { skyWindow, updateSkyWindow } from '../ui/sky-window.js';
 import { bindFullscreen, fullscreenButton } from '../ui/fullscreen.js';
 import { toast, errorMessage } from '../ui/toast.js';
 import { reminderStatus, enableReminders, disableReminders, scheduleExitReminders } from '../services/reminders.js';
@@ -134,6 +135,7 @@ export async function renderDashboard(container, { pc = false } = {}) {
   function tickClock() {
     const now = new Date();
     updateClock(root, now);
+    updateSkyWindow(root, now);
     if (toISODate(now) !== today) void startNewDay();
     const state = displayState(now, entryWindow);
     if (root.dataset.phase === state.phase) return;
@@ -159,7 +161,8 @@ export async function renderDashboard(container, { pc = false } = {}) {
     resultBox.classList.toggle('is-empty', !current);
     renderNow();
     if (!current) {
-      resultBox.innerHTML = `${icon('clock', 64)}<p>Informe a hora de chegada<br />para ver o horário de saída.</p>${pc ? '<a href="#/dashboard" class="btn btn--on-dark">Informar chegada</a>' : ''}`;
+      resultBox.innerHTML = `<div class="home__window">${skyWindow()}</div><p>Informe a hora de chegada<br />para ver o horário de saída.</p>${pc ? '<a href="#/dashboard" class="btn btn--on-dark">Informar chegada</a>' : ''}`;
+      updateSkyWindow(resultBox, new Date());
       return;
     }
     resultBox.innerHTML = `

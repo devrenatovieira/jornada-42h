@@ -754,13 +754,35 @@ a {
   overflow: hidden;
   pointer-events: none;
   background:
-    radial-gradient(90% 80% at 90% 0%, color-mix(in srgb, var(--sky-glow) 8%, transparent), transparent 60%),
+    radial-gradient(90% 80% at var(--glow-x, 90%) var(--glow-y, 0%), color-mix(in srgb, var(--sky-glow) 8%, transparent), transparent 60%),
     linear-gradient(160deg, var(--sky-top) 0%, var(--sky-middle) 55%, var(--sky-base) 100%);
   transition: --sky-top 4s, --sky-middle 4s, --sky-base 4s, --sky-glow 4s;
 }
 body.is-home .sky,
 body.is-display .sky {
   display: block;
+}
+/* Estrelas à noite e a floresta no horizonte */
+.sky__stars {
+  position: absolute;
+  inset: 0;
+  background: url('../assets/stars.svg');
+  opacity: 0;
+  transition: opacity 6s;
+}
+.is-night .sky__stars {
+  opacity: 0.55;
+}
+.is-night:is([data-weather='rain'], [data-weather='storm']) .sky__stars {
+  opacity: 0;
+}
+.sky__forest {
+  position: absolute;
+  inset: auto 0 0;
+  height: 16vh;
+  background: var(--sky-base);
+  opacity: 0.6;
+  mask: url('../assets/forest.svg') repeat-x bottom / auto 100%;
 }
 /* Duas camadas de gotas; só transform é animado, para rodar o dia todo sem pesar. */
 .sky__rain {
@@ -1568,11 +1590,16 @@ body.is-home .view {
 .ring__arc {
   stroke-linecap: round;
   stroke-dasharray: 100 100;
-  transition: stroke-dashoffset 0.9s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .ring__head {
   transform-origin: 120px 120px;
-  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* Só em saltos (abrir, trocar a chegada, fim): de segundo em segundo o avanço é invisível e animar gastaria CPU. */
+.ring.is-sweeping .ring__arc {
+  transition: stroke-dashoffset 1s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ring.is-sweeping .ring__head {
+  transition: transform 1s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .ring__halo {
   fill: var(--ring-to);
@@ -1586,7 +1613,6 @@ body.is-home .view {
   stroke-width: 2;
   stroke-linecap: round;
   opacity: 0.16;
-  transition: opacity 0.5s;
 }
 .ring__tick.is-on {
   opacity: 0.9;
@@ -1620,92 +1646,256 @@ body.is-home .view {
   color: var(--d-muted);
 }
 .ring__center strong {
-  font-size: 14cqw;
+  font-size: 13cqw;
   font-weight: 800;
   line-height: 1.15;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
   color: var(--d-text);
 }
-/* Céu dentro do círculo */
-.ring__orbit {
-  fill: none;
-  stroke: var(--ring-to);
-  stroke-width: 1;
-  stroke-dasharray: 1 5;
-  stroke-linecap: round;
-  opacity: 0.35;
-}
-.ring__sun,
-.ring__weather {
-  transition: transform 1s, opacity 1s;
-}
-.ring__sun {
-  stroke: var(--ring-to);
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  opacity: 0.85;
-}
-.ring__sun-glow {
-  fill: var(--ring-to);
-  stroke: none;
-  opacity: 0.16;
-}
-.ring__sun-core {
-  fill: var(--ring-to);
-  stroke: none;
-}
-.ring__stars {
-  fill: #fff;
-  opacity: 0.6;
-}
-.ring__moon-dark {
-  fill: rgba(190, 205, 255, 0.14);
-}
-.ring__moon-lit {
-  fill: #f1efe2;
-}
-.ring__craters {
-  fill: #6d7394;
-  opacity: 0.22;
-}
-.ring__cloud {
-  fill: #cfdbe4;
-}
-.ring__drops {
-  fill: none;
-  stroke: #a9d4f2;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  opacity: 0;
-}
-.ring__weather {
-  opacity: 0;
-}
-[data-weather='clouds'] .ring__weather,
-[data-weather='rain'] .ring__weather,
-[data-weather='storm'] .ring__weather {
-  opacity: 0.9;
-}
-[data-weather='rain'] .ring__drops,
-[data-weather='storm'] .ring__drops {
-  opacity: 1;
-}
-[data-weather='rain'] .ring__sun,
-[data-weather='storm'] .ring__sun {
-  opacity: 0.4;
-}
-.ring:not(.is-night) :is(.ring__moon, .ring__stars),
-.ring.is-night :is(.ring__sun, .ring__orbit) {
-  display: none;
-}
-.ring__phase {
+.ring__note {
   font-size: max(11px, 4.2cqw);
   font-weight: 600;
-  color: var(--d-muted);
+  color: var(--d-text);
 }
-.ring__phase:empty {
+/* Janela para o céu (sky-window.js) */
+.window {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.ring .window {
+  position: absolute;
+  inset: 14%;
+  width: 72%;
+  height: 72%;
+}
+.window__top {
+  stop-color: var(--sky-top);
+}
+.window__middle {
+  stop-color: var(--sky-middle);
+}
+.window__horizon {
+  stop-color: color-mix(in srgb, var(--sky-middle) 72%, var(--sky-glow));
+}
+.window__light {
+  stop-color: var(--sky-glow);
+}
+.window__star {
+  fill: #fff;
+  animation: twinkle 4s steps(12) infinite;
+}
+.window__star--1 {
+  animation-duration: 5.5s;
+  animation-delay: -2s;
+}
+.window__star--2 {
+  animation-duration: 7s;
+  animation-delay: -4s;
+}
+@keyframes twinkle {
+  50% {
+    opacity: 0.25;
+  }
+}
+.window__comet {
+  stroke: #fff;
+  stroke-width: 1;
+  stroke-linecap: round;
+  opacity: 0;
+  animation: comet 19s ease-in infinite 6s;
+}
+@keyframes comet {
+  0% {
+    opacity: 0;
+    transform: translate(172px, 14px);
+  }
+  1% {
+    opacity: 0.9;
+  }
+  5%,
+  100% {
+    opacity: 0;
+    transform: translate(70px, 56px);
+  }
+}
+.window__rays {
+  fill: var(--sky-glow);
+  opacity: 0.7;
+  animation: spin 90s steps(720) infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.window__moon-dark {
+  fill: rgba(150, 165, 215, 0.16);
+}
+.window__craters {
+  fill: #6d7394;
+  opacity: 0.2;
+}
+.window__birds {
+  fill: none;
+  stroke: var(--d-text);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+  opacity: 0.45;
+  animation: birds 48s steps(960) infinite;
+}
+@keyframes birds {
+  from {
+    transform: translate(-20px, 60px);
+  }
+  to {
+    transform: translate(220px, 22px);
+  }
+}
+/* Céu limpo: só uma nuvem tênue; nublado ou chuva: as três. */
+.window__cloud {
+  fill: #e3ebf0;
+  opacity: 0;
+  animation: drift 70s steps(1400) infinite -30s;
+  transition: opacity 3s;
+}
+.window__cloud--far {
+  opacity: 0.16;
+  animation-duration: 110s;
+  animation-delay: -70s;
+}
+.window__cloud--late {
+  animation-duration: 88s;
+  animation-delay: -58s;
+}
+[data-weather='clouds'] .window__cloud {
+  opacity: 0.34;
+}
+[data-weather='rain'] .window__cloud,
+[data-weather='storm'] .window__cloud {
+  fill: #a9b8c4;
+  opacity: 0.42;
+}
+@keyframes drift {
+  from {
+    transform: translateX(-40px);
+  }
+  to {
+    transform: translateX(240px);
+  }
+}
+.window__sun,
+.window__moon {
+  transition: opacity 3s;
+}
+[data-weather='clouds'] :is(.window__sun, .window__moon) {
+  opacity: 0.8;
+}
+[data-weather='rain'] :is(.window__sun, .window__moon),
+[data-weather='storm'] :is(.window__sun, .window__moon) {
+  opacity: 0.45;
+}
+.window__far {
+  fill: color-mix(in srgb, var(--sky-base) 72%, var(--sky-glow));
+  opacity: 0.8;
+}
+.window__bridge {
+  fill: none;
+  stroke: color-mix(in srgb, var(--sky-base) 45%, var(--sky-glow));
+  stroke-width: 0.8;
+  opacity: 0.75;
+}
+.window__river {
+  fill: color-mix(in srgb, var(--sky-middle) 88%, var(--sky-glow));
+}
+.window__glitter {
+  stroke: var(--sky-glow);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  opacity: 0.6;
+}
+.window__glitter path {
+  animation: twinkle 3.5s steps(8) infinite;
+}
+.window__near {
+  fill: var(--sky-base);
+}
+.window__rain {
+  stroke: #d6e8f5;
+  stroke-width: 0.9;
+  stroke-linecap: round;
+  opacity: 0;
+  transition: opacity 3s;
+}
+[data-weather='rain'] .window__rain,
+[data-weather='storm'] .window__rain {
+  opacity: 0.55;
+}
+[data-weather='rain'] .window__rain g,
+[data-weather='storm'] .window__rain g {
+  animation: window-rain 0.6s linear infinite;
+}
+@keyframes window-rain {
+  from {
+    transform: translate(8px, -30px);
+  }
+  to {
+    transform: translate(-8px, 30px);
+  }
+}
+.window:not(.is-night) :is(.window__night, .window__moon),
+.window.is-night :is(.window__sun, .window__birds),
+:is([data-weather='rain'], [data-weather='storm']) :is(.window__night, .window__birds) {
   display: none;
+}
+.home__window {
+  width: calc(var(--u) * 14);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: 0 0 0 calc(var(--u) * 0.35) var(--d-line);
+}
+.display__now-sky {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 2);
+}
+.display__now-sky .window {
+  width: calc(var(--u) * 9.5);
+  height: calc(var(--u) * 9.5);
+}
+
+/* Fim do turno */
+.confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.confetti i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 2.2cqw;
+  height: 3.6cqw;
+  border-radius: 0.6cqw;
+  background: var(--color);
+  opacity: 0;
+  animation: confetti 3.2s cubic-bezier(0.15, 0.8, 0.4, 1);
+}
+@keyframes confetti {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(0.4);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--x), calc(var(--y) + 22cqw)) rotate(var(--turn));
+  }
 }
 .ring.is-done strong {
   font-size: 10.5cqw;

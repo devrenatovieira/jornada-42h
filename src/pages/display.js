@@ -8,6 +8,7 @@ import { validateEntry } from '../core/validation.js';
 import { getEntryWindow } from '../database/settingsRepository.js';
 import { icon } from '../ui/dom.js';
 import { brandLogos, brandVideo, clock, clockLabel, entryNotice, startBrandVideo, updateClock } from '../ui/display-parts.js';
+import { skyWindow, updateSkyWindow } from '../ui/sky-window.js';
 import { bindFullscreen, enterFullscreen, fullscreenButton } from '../ui/fullscreen.js';
 
 /** Horário digitado à mão volta para a hora atual 1 minuto depois da última edição. */
@@ -28,7 +29,7 @@ export async function renderDisplay(container) {
             <span>Consulte seu horário de saída</span>
           </div>
         </div>
-        ${clock('display-clock')}
+        <div class="display__now-sky">${skyWindow()}${clock('display-clock')}</div>
         ${fullscreenButton()}
       </header>
 
@@ -182,6 +183,7 @@ export async function renderDisplay(container) {
   function tick() {
     const now = new Date();
     updateClock(root, now);
+    updateSkyWindow(root, now);
     if (liveMinute !== clockEl.textContent) render();
 
     const state = displayState(now, entryWindow);

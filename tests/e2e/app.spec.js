@@ -337,6 +337,7 @@ test.describe('Painel (display)', () => {
     await expect(page.getByTestId('signature')).toHaveText('Desenvolvido pelo Time de Desenvolvimento de Novos Projetos');
     await expect(page.getByAltText('Transire')).toBeVisible();
     await expect(page.getByAltText('Amazonas Inovare')).toBeVisible();
+    await expect(page.getByTestId('sky-window')).toBeVisible();
     // Tudo cabe numa tela 16:9 sem rolagem.
     const overflow = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
     expect(overflow).toBeLessThanOrEqual(0);
@@ -546,6 +547,7 @@ test('timer regressivo: conta até a saída, avisa no fim e não reaproveita a e
   await expect(page.locator('.toast')).toHaveCount(0);
   await page.clock.runFor(5_000);
   await expect(page.getByTestId('countdown').locator('strong')).toHaveText('Turno finalizado');
+  await expect(page.locator('.confetti i')).toHaveCount(48);
   await expect(page.getByTestId('countdown').locator('span')).toBeHidden();
   await expect(page.locator('.toast')).toHaveText('Fim do turno! Bata o ponto de saída.');
 
@@ -656,12 +658,12 @@ test('timer: sol de dia e, à noite, a Lua na fase real', async ({ page }) => {
   await page.clock.install({ time: new Date(2026, 11, 23, 12, 0) });
   await openApp(page);
   await consult(page, '08:30');
-  await expect(page.locator('.ring__sun')).toBeVisible();
-  await expect(page.locator('.ring__moon')).toBeHidden();
+  await expect(page.locator('.ring .window__sun')).toBeVisible();
+  await expect(page.locator('.ring .window__moon')).toBeHidden();
   await page.clock.fastForward(8 * 3_600_000); // 20:00, véspera da cheia de 24/12
-  await expect(page.locator('.ring__moon')).toBeVisible();
-  await expect(page.locator('.ring__sun')).toBeHidden();
-  await expect(page.locator('.ring__phase')).toHaveText('Lua cheia');
+  await expect(page.locator('.ring .window__moon')).toBeVisible();
+  await expect(page.locator('.ring .window__sun')).toBeHidden();
+  await expect(page.locator('.ring__note')).toHaveText('Lua cheia');
   expect(errors).toEqual([]);
 });
 

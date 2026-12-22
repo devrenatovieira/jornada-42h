@@ -3,6 +3,7 @@
  * (nublado, chuva, trovoada). Os tons são sempre escuros, para o texto claro continuar legível.
  */
 import { colorsAt, css, mix } from '../core/day-colors.js';
+import { daylight, isNight } from '../core/sun.js';
 import { fetchWeather } from '../services/weather.js';
 
 /** @typedef {import('../core/day-colors.js').Rgb} Rgb */
@@ -49,12 +50,19 @@ export function startSky() {
   let requestedAt = 0;
 
   function paint() {
-    const [top, middle, base, glow] = skyColors(new Date(), weather?.kind);
+    const now = new Date();
+    const [top, middle, base, glow] = skyColors(now, weather?.kind);
     const style = document.documentElement.style;
     style.setProperty('--sky-top', css(top));
     style.setProperty('--sky-middle', css(middle));
     style.setProperty('--sky-base', css(base));
     style.setProperty('--sky-glow', css(glow));
+    // A luz do fundo segue o sol, da esquerda para a direita; à noite, vem do alto (Lua).
+    const progress = daylight(now);
+    const night = isNight(progress);
+    style.setProperty('--glow-x', `${night ? 70 : 5 + 90 * progress}%`);
+    style.setProperty('--glow-y', `${night ? 0 : 60 - 60 * Math.sin(Math.PI * progress)}%`);
+    document.body.classList.toggle('is-night', night);
     document.body.dataset.weather = weather?.kind ?? 'clear';
   }
 
