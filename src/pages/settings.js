@@ -1,9 +1,11 @@
-/** Configurações: nome, horário de entrada, tema, exportação JSON e limpeza dos dados. */
+/** Configurações: nome, horário de entrada, relógio do ponto, tema, exportação JSON e limpeza dos dados. */
 import { getProfile, saveName } from '../database/usersRepository.js';
-import { getTheme, saveTheme, getEntryWindow, saveEntryWindow } from '../database/settingsRepository.js';
-import { DEFAULT_WINDOW, LATEST_POSSIBLE_ENTRY, generateScheduleTable } from '../core/calculations.js';
+import { listHistory } from '../database/historyRepository.js';
+import { MAX_CLOCK_OFFSET, getClockOffset, getTheme, saveClockOffset, saveTheme, getEntryWindow, saveEntryWindow } from '../database/settingsRepository.js';
+import { DEFAULT_WINDOW, LATEST_POSSIBLE_ENTRY, generateScheduleTable, pontoTime, toISODate } from '../core/calculations.js';
 import { readAllStores, clearAllStores } from '../database/db.js';
 import { buildBackup, backupFileName, downloadJson } from '../services/backup.js';
+import { scheduleExitReminders } from '../services/reminders.js';
 import { applyTheme, clearThemeCache } from '../services/theme.js';
 import { icon, escapeHtml } from '../ui/dom.js';
 import { confirmDialog } from '../ui/dialog.js';
@@ -11,7 +13,7 @@ import { toast, errorMessage } from '../ui/toast.js';
 
 /** @type {import('../router.js').Route['render']} */
 export async function renderSettings(container) {
-  const [profile, theme, entryWindow] = await Promise.all([getProfile(), getTheme(), getEntryWindow()]);
+  const [profile, theme, entryWindow, clockOffset] = await Promise.all([getProfile(), getTheme(), getEntryWindow(), getClockOffset()]);
   const activeTheme = theme === 'system' ? document.documentElement.dataset.theme : theme;
 
   container.innerHTML = `
@@ -44,6 +46,21 @@ export async function renderSettings(container) {
         <div class="actions">
           <button type="submit" class="btn btn--primary">${icon('save', 16)} Salvar horário</button>
           <button type="button" class="btn btn--ghost" data-reset-window>Restaurar ${DEFAULT_WINDOW.minimumEntry}–${DEFAULT_WINDOW.maximumEntry}</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Relógio do ponto</h2>
+      <p class="muted">O relógio do ponto está adiantado em relação a este aparelho? Informe quantos minutos: o app passa a usar a hora do ponto no relógio, em “Cheguei agora”, na contagem e nos lembretes.</p>
+      <form class="window-form" data-testid="clock-form" novalidate>
+        <label class="field">
+          <span>Adiantado em (minutos)</span>
+          <input id="clock-offset" name="minutes" type="number" inputmode="numeric" min="0" max="${MAX_CLOCK_OFFSET}" step="1" required value="${clockOffset}" />
+        </label>
+        <p class="clock-preview" data-testid="clock-preview"></p>
+        <div class="actions">
+          <button type="submit" class="btn btn--primary">${icon('save', 16)} Salvar minutos</button>
         </div>
       </form>
     </section>
@@ -96,6 +113,31 @@ export async function renderSettings(container) {
   container.querySelector('[data-reset-window]')?.addEventListener('click', () =>
     applyWindow(DEFAULT_WINDOW.minimumEntry, DEFAULT_WINDOW.maximumEntry),
   );
+
+  const clockForm = /** @type {HTMLFormElement} */ (container.querySelector('[data-testid="clock-form"]'));
+  const offsetInput = /** @type {HTMLInputElement} */ (container.querySelector('#clock-offset'));
+  const preview = /** @type {HTMLElement} */ (container.querySelector('.clock-preview'));
+  /** Prévia ao vivo, para acertar comparando com o relógio do ponto. */
+  function renderPreview() {
+    const time = (/** @type {Date} */ d) => d.toLocaleTimeString('pt-BR');
+    const minutes = offsetInput.valueAsNumber;
+    preview.innerHTML = `Hora do ponto: <strong>${Number.isInteger(minutes) ? time(pontoTime(minutes)) : '--:--:--'}</strong><br />Neste aparelho: ${time(new Date())}`;
+  }
+  renderPreview();
+  offsetInput.addEventListener('input', renderPreview);
+  const previewTimer = window.setInterval(() => (preview.isConnected ? renderPreview() : clearInterval(previewTimer)), 1000);
+  clockForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const minutes = await saveClockOffset(offsetInput.valueAsNumber);
+      toast(minutes ? `Relógio do ponto adiantado em ${minutes} min.` : 'Relógio do ponto igual ao deste aparelho.');
+      // Avisos de hoje já agendados mudam para a nova hora.
+      const [last] = await listHistory(1);
+      if (last?.date === toISODate(new Date())) await scheduleExitReminders(last.entry);
+    } catch (error) {
+      toast(errorMessage(error), 'error');
+    }
+  });
 
   container.querySelectorAll('input[name="theme"]').forEach((radio) =>
     radio.addEventListener('change', async () => {

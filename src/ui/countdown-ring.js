@@ -35,6 +35,8 @@ export const remainingFraction = (leftMs, totalMs) => Math.min(1, Math.max(0, le
 
 /** Últimos minutos: o círculo pulsa. */
 const FINAL_MS = 5 * 60_000;
+/** Na última hora o círculo recomeça cheio e vale 60 minutos. */
+const HOUR_MS = 3_600_000;
 
 const TICKS = Array.from(
   { length: 60 },
@@ -72,7 +74,10 @@ export function updateCountdownRing(ring, { now, end, totalMs }) {
   const left = end.getTime() - now.getTime();
   const done = left <= 0;
   // No fim, o círculo volta inteiro para comemorar.
-  const fraction = done ? 1 : remainingFraction(left, totalMs);
+  // Compara segundos arredondados, como o texto: "01:00:00" ainda é hora; "59:59" já é minuto.
+  const lastHour = !done && Math.ceil(left / 1000) < HOUR_MS / 1000;
+  const fraction = done ? 1 : remainingFraction(left, lastHour ? HOUR_MS : totalMs);
+  ring.classList.toggle('is-minutes', lastHour);
   if (done && ring.dataset.running) celebrate(ring);
   ring.dataset.running = done ? '' : 'true';
   const { from, to } = dayColors(now);
@@ -103,10 +108,10 @@ export function updateCountdownRing(ring, { now, end, totalMs }) {
     ring.dataset.symbol = symbol;
     $('.ring__icon').innerHTML = symbol;
   }
-  const elapsed = Math.floor((1 - fraction) * 100);
+  const elapsed = Math.floor((1 - remainingFraction(left, totalMs)) * 100);
   $('.ring__note').textContent = night ? moonPhase(now).name : done ? 'Bom descanso!' : `${elapsed}% do turno`;
   $('.ring__center span').hidden = done;
-  $('.ring__center strong').textContent = done ? 'Turno finalizado' : formatCountdown(left);
+  $('.ring__center strong').textContent = done ? 'Turno finalizado' : formatCountdown(left).slice(lastHour ? 3 : 0);
 
   /** @param {number} value */
   function setArc(value) {

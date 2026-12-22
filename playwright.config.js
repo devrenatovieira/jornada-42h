@@ -6,6 +6,7 @@ import { chromiumLaunchOptions } from './scripts/browser.mjs';
 const PORT = 4174;
 
 // channel 'chromium': o Chromium completo; o "headless shell" padrão bloqueia notificações.
+// Sem as notificações nativas, os avisos de teste não vão para o desktop (que pode fechá-los sozinho).
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: false,
@@ -18,7 +19,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'], launchOptions: chromiumLaunchOptions(), channel: 'chromium' } },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'], launchOptions: { ...chromiumLaunchOptions(), args: ['--disable-features=NativeNotifications,SystemNotifications'] }, channel: 'chromium' } },
   ],
   webServer: {
     command: `node scripts/serve.mjs ${PORT}`,

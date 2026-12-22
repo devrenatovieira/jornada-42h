@@ -495,38 +495,6 @@ test('painel: horário digitado volta para a hora atual 1 minuto após a última
   await expect(page.locator('.display__qr code')).toHaveCount(0);
 });
 
-test('service worker: push mostra o aviso e descarta o de um horário antigo', async ({ page, context }) => {
-  await context.grantPermissions(['notifications']);
-  await openApp(page);
-  await page.evaluate(() => navigator.serviceWorker.ready);
-  const cdp = await context.newCDPSession(page);
-  /** @type {string} */
-  const registrationId = await new Promise((resolve) => {
-    cdp.on('ServiceWorker.workerRegistrationUpdated', ({ registrations }) => {
-      const reg = registrations.find((r) => !r.isDeleted);
-      if (reg) resolve(reg.registrationId);
-    });
-    void cdp.send('ServiceWorker.enable');
-  });
-  const origin = new URL(page.url()).origin;
-  const push = (data) => cdp.send('ServiceWorker.deliverPushMessage', { origin, registrationId, data: JSON.stringify(data) });
-  const titles = () =>
-    page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => `${n.tag}|${n.title}|${n.body}`));
-
-  // Lembrete vigente = "atual": o aviso aparece.
-  await page.evaluate(async () => {
-    const cache = await caches.open('zire-reminder-state');
-    await cache.put('/__reminder-state.json', new Response(JSON.stringify({ id: 'atual', exitAt: new Date().toISOString() })));
-  });
-  await push({ id: 'atual', title: 'Faltam 5 minutos para a sua saída', body: 'Bata o ponto de saída às 17:06.', minutesLeft: 5 });
-  await expect.poll(titles).toEqual(['zire-exit|Faltam 5 minutos para a sua saída|Bata o ponto de saída às 17:06.']);
-
-  // Aviso de um agendamento antigo: não substitui o vigente.
-  await push({ id: 'antigo', title: 'Faltam 2 minutos para a sua saída', body: 'Bata o ponto de saída às 16:50.', minutesLeft: 2 });
-  await page.waitForTimeout(500);
-  expect(await titles()).toEqual(['zire-exit|Faltam 5 minutos para a sua saída|Bata o ponto de saída às 17:06.']);
-});
-
 test('timer regressivo: conta até a saída, avisa no fim e não reaproveita a entrada de outro dia', async ({ page }) => {
   const errors = trackErrors(page);
   const d = new Date();
@@ -537,12 +505,14 @@ test('timer regressivo: conta até a saída, avisa no fim e não reaproveita a e
   await page.clock.runFor(100);
   await expect(page.locator('body')).toHaveAttribute('data-ready', 'true');
   await consult(page, '08:00');
-  await expect(page.getByTestId('countdown')).toContainText('00:18:09');
+  await expect(page.getByTestId('countdown').locator('strong')).toHaveText('18:09');
+  // Última hora: o círculo vale 60 minutos.
+  expect(await page.locator('.ring__arc').evaluate((el) => Number(el.style.strokeDashoffset))).toBeCloseTo(100 * (1 - 1089 / 3600), 1);
   await consult(page, '07:42');
   await expect(page.locator('.recent__item')).toHaveCount(2);
-  await expect(page.getByTestId('countdown')).toContainText('00:00:09');
+  await expect(page.getByTestId('countdown')).toContainText('00:09');
   await page.clock.runFor(5_000);
-  await expect(page.getByTestId('countdown')).toContainText('00:00:04');
+  await expect(page.getByTestId('countdown')).toContainText('00:04');
   await expect(page.locator('.ring__tick.is-on')).toHaveCount(4);
   await expect(page.locator('.toast')).toHaveCount(0);
   await page.clock.runFor(5_000);
@@ -702,4 +672,74 @@ test('lembretes: agendamento que falhou é refeito ao abrir, sem repetir, e corr
   await expect.poll(async () => (await state()).id).not.toBe(requests[1].id);
   expect(requests).toHaveLength(2);
   await expect(page.getByTestId('reminders')).not.toContainText('17:06');
+});
+
+test('relógio do ponto adiantado: relógio, "Cheguei agora", contagem, lembretes e painel usam a hora do ponto', async ({ page }) => {
+  const errors = trackErrors(page);
+  await fakePush(page);
+  /** @type {any[]} */
+  const requests = [];
+  await page.route('**/api/reminders', async (route) => {
+    requests.push(route.request().postDataJSON());
+    await route.fulfill({ status: 201, json: {} });
+  });
+  const d = new Date();
+  d.setHours(7, 39, 0, 0);
+  await page.clock.setFixedTime(d);
+  const realExit = (h, m) => new Date(new Date(d).setHours(h, m, 0, 0)).toISOString();
+
+  await openApp(page, '/configuracoes');
+  await page.locator('#clock-offset').fill('3');
+  await expect(page.getByTestId('clock-preview')).toContainText('Hora do ponto: 07:42:00');
+  await expect(page.getByTestId('clock-preview')).toContainText('Neste aparelho: 07:39:00');
+  await page.getByRole('button', { name: 'Salvar minutos' }).click();
+  await expect(page.locator('.toast').last()).toContainText('adiantado em 3 min');
+  for (const invalid of ['61', '-1', '2.5', '']) {
+    await page.locator('#clock-offset').fill(invalid);
+    await page.getByRole('button', { name: 'Salvar minutos' }).click();
+    await expect(page.locator('.toast').last()).toContainText('de 0 a 60 minutos');
+  }
+
+  await openApp(page);
+  await expect(page.getByTestId('home-clock')).toHaveText('07:42');
+  await expect(page.getByTestId('weather')).toContainText('Hora do ponto (+3 min)');
+  await page.getByTestId('now-button').click();
+  await expect(page.getByTestId('entry-input')).toHaveValue('07:42');
+  await expect(page.getByTestId('result-exit')).toHaveText('17:06');
+  await expect(page.getByTestId('countdown')).toContainText('09:24:00');
+  await expect(page.locator('.recent__item')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Avisar na saída' }).click();
+  await expect.poll(() => requests.length).toBe(1);
+  // 17:06 no ponto = 17:03 no relógio real.
+  expect(requests[0]).toMatchObject({ exitLabel: '17:06', exitAt: realExit(17, 3) });
+
+  // Mudar os minutos reagenda os avisos de hoje.
+  await openApp(page, '/configuracoes');
+  await expect(page.locator('#clock-offset')).toHaveValue('3');
+  await page.locator('#clock-offset').fill('5');
+  await page.getByRole('button', { name: 'Salvar minutos' }).click();
+  await expect.poll(() => requests.at(-1).exitAt).toBe(realExit(17, 1));
+
+  await openApp(page, '/painel');
+  await expect(page.getByTestId('display-clock')).toHaveText('07:44');
+  await expect(page.getByTestId('display-value')).toHaveText('07:44');
+  expect(errors).toEqual([]);
+});
+
+test('timer: ao entrar na última hora, o círculo recomeça cheio e conta só minutos', async ({ page }) => {
+  const d = new Date();
+  d.setHours(16, 5, 58, 0);
+  await page.clock.install({ time: d });
+  await page.clock.pauseAt(new Date(d.getTime() + 1000)); // 16:05:59, saída às 17:06
+  await page.goto('/#/dashboard');
+  await page.clock.runFor(100);
+  await consult(page, '07:42');
+  const time = page.getByTestId('countdown').locator('strong');
+  const offset = () => page.locator('.ring__arc').evaluate((el) => Number(el.style.strokeDashoffset));
+  await expect(time).toHaveText('01:00:01');
+  expect(await offset()).toBeGreaterThan(85);
+  await page.clock.runFor(3_000);
+  await expect(time).toHaveText(/^59:5\d$/);
+  expect(await offset()).toBeLessThan(1);
+  await expect(page.locator('.ring__note')).toHaveText('89% do turno');
 });

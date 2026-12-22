@@ -69,6 +69,9 @@ export function exitDate(entry, day) {
   return new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(minutes / 60), minutes % 60);
 }
 
+/** Hora do relógio do ponto, que anda `offsetMinutes` à frente deste aparelho. @param {number} offsetMinutes @param {number} [ms] */
+export const pontoTime = (offsetMinutes, ms = Date.now()) => new Date(ms + offsetMinutes * 60_000);
+
 /** Tempo restante "HH:MM:SS"; arredonda para cima, então só zera na hora exata. @param {number} ms */
 export function formatCountdown(ms) {
   const total = Math.max(0, Math.ceil(ms / 1000));

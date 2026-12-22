@@ -33,14 +33,16 @@ export const clock = (testId) => `
     <span class="display__weather" data-testid="weather" title="Observação dos aeroportos de Manaus (METAR)"></span>
   </div>`;
 
-/** @param {HTMLElement} root @param {Date} now */
-export function updateClock(root, now) {
+/** @param {HTMLElement} root @param {Date} now hora do ponto @param {number} [offset] minutos à frente do aparelho */
+export function updateClock(root, now, offset = 0) {
   const time = /** @type {HTMLElement} */ (root.querySelector('.display__time'));
   time.textContent = clockLabel(now);
   time.dataset.seconds = pad(now.getSeconds());
   const date = dateFormat.format(now);
   /** @type {HTMLElement} */ (root.querySelector('.display__date')).textContent = date.charAt(0).toUpperCase() + date.slice(1);
-  /** @type {HTMLElement} */ (root.querySelector('.display__weather')).textContent = weatherLabel();
+  /** @type {HTMLElement} */ (root.querySelector('.display__weather')).textContent = [offset ? `Hora do ponto (+${offset} min)` : '', weatherLabel()]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 /**

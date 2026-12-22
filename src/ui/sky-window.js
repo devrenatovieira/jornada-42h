@@ -66,6 +66,7 @@ export const skyWindow = () => `
     <g class="window__bridge"><path d="M0 153H200M100 158V126M97 158L100 126L103 158M100 129L58 153M100 129L72 153M100 129L86 153M100 129L142 153M100 129L128 153M100 129L114 153M20 153v6M40 153v6M160 153v6M180 153v6" /></g>
     <rect class="window__river" y="158" width="200" height="42" />
     <g class="window__glitter"><path d="M-9 163H9M-14 168H12M-8 173H16M-12 178H9M-6 183H11" /></g>
+    <g class="window__boto"><path fill="#f2a3b6" transform="scale(0.24)" d="M12 47C20 22 42 8 65 13c5 1 8 4 12 5 8 1 14 0 21 0 3 1 3 5 0 6-8 2-17 3-24 6-16 1-38 5-52 21zM17 45 1 41q3 8 7 11-4 6-4 14 10-5 15-14zM38 17q4-9 17-7l-3 5zM56 29q0 13-12 18-1-10 4-17z" /></g>
     <path class="window__near" d="${canopy(186, [14, 20, 12, 7, 4, 3, 3, 5, 9, 16, 22, 13])}" />
     <g class="window__rain"><g>${RAIN}</g></g>
   </svg>`;

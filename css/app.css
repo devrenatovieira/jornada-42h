@@ -569,6 +569,14 @@ a {
 .window-form .actions {
   grid-column: 1 / -1;
 }
+.clock-preview {
+  color: var(--muted);
+  font-size: 14px;
+}
+.clock-preview strong {
+  font-size: 18px;
+  color: var(--text);
+}
 .field {
   display: grid;
   gap: 6px;
@@ -762,7 +770,7 @@ body.is-home .sky,
 body.is-display .sky {
   display: block;
 }
-/* Estrelas à noite e a floresta no horizonte */
+/* Estrelas à noite */
 .sky__stars {
   position: absolute;
   inset: 0;
@@ -776,13 +784,61 @@ body.is-display .sky {
 .is-night:is([data-weather='rain'], [data-weather='storm']) .sky__stars {
   opacity: 0;
 }
-.sky__forest {
+/* Paisagem de Manaus: teatro, ponte, fábrica da Transire e floresta; à noite as luzes acendem. */
+.sky__city {
   position: absolute;
   inset: auto 0 0;
-  height: 16vh;
-  background: var(--sky-base);
-  opacity: 0.6;
-  mask: url('../assets/forest.svg') repeat-x bottom / auto 100%;
+  height: 18.75vw;
+  background: url('../assets/manaus.svg') center bottom / 100% auto no-repeat;
+  opacity: 0.36;
+}
+.sky__city--lights {
+  background-image: url('../assets/manaus-luzes.svg');
+  opacity: 0;
+  transition: opacity 6s;
+}
+.is-night .sky__city--lights {
+  opacity: 0.5;
+}
+/* No painel há teclas e textos sobre a paisagem: mais suave. */
+body.is-display .sky__city:not(.sky__city--lights) {
+  opacity: 0.22;
+}
+.display__signature {
+  text-shadow: 0 1px 6px var(--sky-base);
+}
+/* O boto salta no rio de tempos em tempos. */
+.sky__boto {
+  position: absolute;
+  left: 60%;
+  bottom: 0;
+  width: 5.5vw;
+  aspect-ratio: 104 / 70;
+  background: url('../assets/boto.svg') center / contain no-repeat;
+  opacity: 0;
+  animation: boto 16s linear infinite 3s;
+}
+@keyframes boto {
+  0% {
+    opacity: 0;
+    transform: translate(-90%, 70%) rotate(-38deg);
+  }
+  2% {
+    opacity: 0.75;
+  }
+  5% {
+    opacity: 0.75;
+    transform: translate(0, -45%) rotate(0deg);
+    animation-timing-function: ease-in;
+  }
+  9% {
+    opacity: 0.75;
+  }
+  10%,
+  100% {
+    opacity: 0;
+    transform: translate(90%, 70%) rotate(48deg);
+  }
 }
 /* Duas camadas de gotas; só transform é animado, para rodar o dia todo sem pesar. */
 .sky__rain {
@@ -1820,6 +1876,31 @@ body.is-home .view {
 .window__glitter path {
   animation: twinkle 3.5s steps(8) infinite;
 }
+/* Boto do rio Negro */
+.window__boto {
+  opacity: 0;
+  animation: window-boto 13s linear infinite 4s;
+}
+@keyframes window-boto {
+  0% {
+    opacity: 0;
+    transform: translate(52px, 178px) rotate(-40deg);
+  }
+  2% {
+    opacity: 1;
+  }
+  5% {
+    transform: translate(68px, 158px) rotate(0deg);
+  }
+  8% {
+    opacity: 1;
+  }
+  10%,
+  100% {
+    opacity: 0;
+    transform: translate(92px, 180px) rotate(48deg);
+  }
+}
 .window__near {
   fill: var(--sky-base);
 }
@@ -1896,6 +1977,10 @@ body.is-home .view {
     opacity: 0;
     transform: translate(var(--x), calc(var(--y) + 22cqw)) rotate(var(--turn));
   }
+}
+/* Última hora: só minutos e segundos, maiores. */
+.ring.is-minutes .ring__center strong {
+  font-size: 19cqw;
 }
 .ring.is-done strong {
   font-size: 10.5cqw;
@@ -2092,6 +2177,20 @@ body.is-home .home.home--pc .ring {
     width: 72px;
     height: 56px;
   }
+  /* Celular: a cidade fica maior, acima da barra de navegação. */
+  .sky__city {
+    bottom: 58px;
+    height: 170px;
+    background-size: 900px auto;
+    background-position: left bottom;
+  }
+  .sky__city:not(.sky__city--lights) {
+    opacity: 0.2;
+  }
+  .sky__boto {
+    bottom: 60px;
+    width: 64px;
+  }
   .home__header h1 {
     font-size: 21px;
   }
@@ -2101,6 +2200,8 @@ body.is-home .home.home--pc .ring {
   .home__header .display__clock {
     justify-items: start;
     margin-left: 0;
+    flex: 1 1 200px;
+    min-width: 0;
   }
   .home .display__footer {
     flex-direction: column;

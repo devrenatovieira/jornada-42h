@@ -14,10 +14,10 @@ Quatro áreas, nada além disso:
 
 | Área | O que faz |
 | --- | --- |
-| **Início** | Mesmo visual do painel, para uso pessoal: a chegada fica **fixa** no horário informado (digitado ou por **Cheguei agora**). Saudação, resumo (jornada diária 8h24 · intervalo 1h · semanal 42h), **saída em destaque**, o **timer regressivo em círculo** até o fim do turno (o arco encolhe, os traços marcam os segundos as cores acompanham a hora do dia e, dentro dele, uma janela mostra o céu de Manaus: sol no lugar real do dia, Lua na fase real, nuvens, chuva, rio Negro e floresta) e as últimas consultas. O botão no canto do cabeçalho abre em **tela cheia**, sem o menu (Esc ou o mesmo botão para sair; não aparece no iPhone, que não permite). |
+| **Início** | Mesmo visual do painel, para uso pessoal: a chegada fica **fixa** no horário informado (digitado ou por **Cheguei agora**). Saudação, resumo (jornada diária 8h24 · intervalo 1h · semanal 42h), **saída em destaque**, o **timer regressivo em círculo** até o fim do turno (na última hora ele recomeça cheio e conta só os minutos; o arco encolhe, os traços marcam os segundos as cores acompanham a hora do dia e, dentro dele, uma janela mostra o céu de Manaus: sol no lugar real do dia, Lua na fase real, nuvens, chuva, rio Negro e floresta) e as últimas consultas. O botão no canto do cabeçalho abre em **tela cheia**, sem o menu (Esc ou o mesmo botão para sair; não aparece no iPhone, que não permite). |
 | **Tabela** | Todas as entradas da janela configurada (91 no padrão 07:00–08:30) com a saída de cada uma. Pesquisa e botão de copiar. |
 | **Histórico** | Consultas salvas (data, entrada, saída prevista), com exclusão. |
-| **Configurações** | Nome, horário de entrada (início e limite), tema claro/escuro, exportação em JSON e limpeza dos dados (com confirmação). |
+| **Configurações** | Nome, horário de entrada (início e limite), **minutos de adiantamento do relógio do ponto** (o app todo passa a usar a hora do ponto; vale por aparelho, inclusive no display), tema claro/escuro, exportação em JSON e limpeza dos dados (com confirmação). |
 
 **Consultas são salvas automaticamente** no histórico: ao pressionar Enter, ao tocar numa consulta recente ou após ~1 segundo sem alterar o horário. A mesma entrada consultada no mesmo dia não duplica — o registro volta ao topo.
 
@@ -42,7 +42,7 @@ Em **Modo painel** o app pergunta: **Display** (tela compartilhada, acima) ou **
 
 ## Fundo conforme a hora e o tempo
 
-No Início, no modo PC e no painel, as cores do fundo mudam aos poucos ao longo do dia. Se estiver nublado ou chovendo em **Manaus**, o tema muda junto (com chuva animada e, em trovoada, clarões suaves).
+No Início, no modo PC e no painel, as cores do fundo mudam aos poucos ao longo do dia. No horizonte, uma ilustração própria de Manaus: Teatro Amazonas, ponte Rio Negro, fábrica da Transire e o boto saltando no rio (`assets/manaus.svg`, `manaus-luzes.svg`, `boto.svg`); à noite as luzes acendem. Se estiver nublado ou chovendo em **Manaus**, o tema muda junto (com chuva animada e, em trovoada, clarões suaves).
 
 - `GET /api/weather` lê o METAR dos aeroportos SBEG e SBMN em aviationweather.gov (gratuito, sem chave): é observação real, normalmente de hora em hora, com boletins extras quando o tempo muda. O app consulta a cada 3 minutos.
 - Chuva em um bairro que não alcance os aeroportos pode não aparecer. Sem internet ou sem dados, fica só a cor da hora.

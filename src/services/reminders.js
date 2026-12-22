@@ -5,7 +5,8 @@
  * O lembrete "vigente" fica no Cache Storage (lido pelo Service Worker): se a pessoa corrigir o horário,
  * avisos do agendamento antigo chegam com outro id e são descartados.
  */
-import { calculateExit, exitDate } from '../core/calculations.js';
+import { calculateExit, exitDate, pontoTime } from '../core/calculations.js';
+import { getClockOffset } from '../database/settingsRepository.js';
 
 const PREF_KEY = 'j42h:reminders';
 const STATE_CACHE = 'zire-reminder-state';
@@ -96,7 +97,9 @@ export function scheduleExitReminders(entry, now = new Date()) {
 async function schedule(entry, now) {
   if (reminderStatus() !== 'on') return null;
   const exitLabel = calculateExit(entry);
-  const exit = exitDate(entry, now);
+  // Com o ponto adiantado, a saída chega antes no relógio real, que é o que o servidor usa.
+  const offset = await getClockOffset();
+  const exit = pontoTime(-offset, exitDate(entry, pontoTime(offset, now.getTime())).getTime());
   const id = crypto.randomUUID();
   const exitAt = exit.toISOString(); // UTC; o texto exibido vai em exitLabel
   if (exit <= now) {

@@ -3,9 +3,9 @@
  * botão "Agora" (06:55–08:30 no padrão), aviso de saída fixa após o limite, QR code e assinatura.
  * Nada é salvo no histórico: o aparelho é de uso coletivo.
  */
-import { RULES, calculateExit, displayState, formatDuration, recentEntries } from '../core/calculations.js';
+import { RULES, calculateExit, displayState, formatDuration, pontoTime, recentEntries } from '../core/calculations.js';
 import { validateEntry } from '../core/validation.js';
-import { getEntryWindow } from '../database/settingsRepository.js';
+import { getClockOffset, getEntryWindow } from '../database/settingsRepository.js';
 import { icon } from '../ui/dom.js';
 import { brandLogos, brandVideo, clock, clockLabel, entryNotice, startBrandVideo, updateClock } from '../ui/display-parts.js';
 import { skyWindow, updateSkyWindow } from '../ui/sky-window.js';
@@ -17,7 +17,8 @@ const APP_URL = 'jornada-42h.vercel.app';
 
 /** @type {import('../router.js').Route['render']} */
 export async function renderDisplay(container) {
-  const entryWindow = await getEntryWindow();
+  const [entryWindow, clockOffset] = await Promise.all([getEntryWindow(), getClockOffset()]);
+  const pontoNow = () => pontoTime(clockOffset);
 
   container.innerHTML = `
     <div class="display" data-testid="display">
@@ -104,7 +105,7 @@ export async function renderDisplay(container) {
    */
   function evaluate() {
     if (!digits) {
-      const now = new Date();
+      const now = pontoNow();
       const shown = clockLabel(now);
       const state = displayState(now, entryWindow);
       if (state.phase === 'open') {
@@ -159,7 +160,7 @@ export async function renderDisplay(container) {
 
   /** Faixa com as entradas dos últimos 5 minutos e a saída de cada uma. @param {string | null} selected */
   function renderRecent(selected) {
-    recentEl.innerHTML = recentEntries(new Date(), entryWindow)
+    recentEl.innerHTML = recentEntries(pontoNow(), entryWindow)
       .map(
         (r) => `<li class="${r.entry === selected ? 'is-current' : ''}">
           <span>${r.entry}</span>${icon('arrow-right', 18)}<strong>${r.exit}</strong></li>`,
@@ -181,8 +182,8 @@ export async function renderDisplay(container) {
   }
 
   function tick() {
-    const now = new Date();
-    updateClock(root, now);
+    const now = pontoNow();
+    updateClock(root, now, clockOffset);
     updateSkyWindow(root, now);
     if (liveMinute !== clockEl.textContent) render();
 
@@ -197,7 +198,7 @@ export async function renderDisplay(container) {
   }
 
   function onNow() {
-    const state = displayState(new Date(), entryWindow);
+    const state = displayState(pontoNow(), entryWindow);
     if (state.phase !== 'open') return;
     const real = clockEl.textContent ?? '';
     setDigits(state.entry, real !== state.entry ? `Chegada às ${real} conta como ${state.entry}` : null);

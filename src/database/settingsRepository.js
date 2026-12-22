@@ -1,4 +1,4 @@
-/** Configurações (store "settings"): tema e janela de horário de entrada. */
+/** Configurações (store "settings"): tema, janela de horário de entrada e adiantamento do relógio do ponto. */
 import { db, STORES, DatabaseError, nowISO } from './db.js';
 import { DEFAULT_WINDOW } from '../core/calculations.js';
 import { validateEntryWindow } from '../core/validation.js';
@@ -48,4 +48,22 @@ export async function saveEntryWindow(minimumEntry, maximumEntry) {
   if (!check.valid) throw new DatabaseError(check.error, 'constraint');
   await update(check.value);
   return check.value;
+}
+
+/** Maior adiantamento aceito, em minutos. */
+export const MAX_CLOCK_OFFSET = 60;
+
+const isClockOffset = (/** @type {unknown} */ value) => Number.isInteger(value) && Number(value) >= 0 && Number(value) <= MAX_CLOCK_OFFSET;
+
+/** Quantos minutos o relógio do ponto está à frente deste aparelho (padrão 0). @returns {Promise<number>} */
+export async function getClockOffset() {
+  const value = (await read())?.clockOffsetMinutes;
+  return isClockOffset(value) ? value : 0;
+}
+
+/** @param {number} minutes */
+export async function saveClockOffset(minutes) {
+  if (!isClockOffset(minutes)) throw new DatabaseError(`Informe um número inteiro de 0 a ${MAX_CLOCK_OFFSET} minutos.`, 'constraint');
+  await update({ clockOffsetMinutes: minutes });
+  return minutes;
 }

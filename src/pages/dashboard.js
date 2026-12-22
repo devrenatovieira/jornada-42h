@@ -3,10 +3,10 @@
  * (não acompanha o relógio, como no painel), com timer, lembretes e últimas consultas.
  * No modo PC (`pc`), fica só o essencial: saída com o timer, limite de entrada e últimos horários.
  */
-import { RULES, calculateExit, displayState, exitDate, formatDuration, formatDateBR, toISODate } from '../core/calculations.js';
+import { RULES, calculateExit, displayState, exitDate, formatDuration, formatDateBR, pontoTime, toISODate } from '../core/calculations.js';
 import { getProfile } from '../database/usersRepository.js';
 import { saveQuery, listHistory } from '../database/historyRepository.js';
-import { getEntryWindow } from '../database/settingsRepository.js';
+import { getClockOffset, getEntryWindow } from '../database/settingsRepository.js';
 import { validateEntry } from '../core/validation.js';
 import { icon, escapeHtml, copyText } from '../ui/dom.js';
 import { createEntryPicker } from '../ui/entry-picker.js';
@@ -24,7 +24,9 @@ const SHIFT_MS = (RULES.dailyWorkMinutes + RULES.breakMinutes) * 60_000;
 
 /** @param {HTMLElement} container @param {{ pc?: boolean }} [options] */
 export async function renderDashboard(container, { pc = false } = {}) {
-  const [profile, recent, entryWindow] = await Promise.all([getProfile(), listHistory(5), getEntryWindow()]);
+  const [profile, recent, entryWindow, clockOffset] = await Promise.all([getProfile(), listHistory(5), getEntryWindow(), getClockOffset()]);
+  /** Os horários da tela são os do relógio do ponto; as datas do histórico, as do aparelho. */
+  const pontoNow = () => pontoTime(clockOffset);
   const firstName = profile?.name?.split(' ')[0];
 
   const nowButton = '<button type="button" class="display__now" data-now data-testid="now-button" hidden></button>';
@@ -110,7 +112,7 @@ export async function renderDashboard(container, { pc = false } = {}) {
 
   /** "Cheguei agora": some fora da janela; com a chegada informada, vira a confirmação dela. */
   function renderNow() {
-    nowBtn.hidden = displayState(new Date(), entryWindow).phase !== 'open' || (pc && Boolean(current));
+    nowBtn.hidden = displayState(pontoNow(), entryWindow).phase !== 'open' || (pc && Boolean(current));
     nowBtn.disabled = Boolean(current);
     const html = current ? `${icon('circle-check', 34)}<span>Chegada às ${current}</span>` : `${icon('clock', 34)}<span>Cheguei agora</span>`;
     if (nowBtn.dataset.entry !== (current ?? '')) {
@@ -133,10 +135,10 @@ export async function renderDashboard(container, { pc = false } = {}) {
 
   /** Relógio do cabeçalho e aviso da janela de entrada (não mexe na chegada informada). */
   function tickClock() {
-    const now = new Date();
-    updateClock(root, now);
+    const now = pontoNow();
+    updateClock(root, now, clockOffset);
     updateSkyWindow(root, now);
-    if (toISODate(now) !== today) void startNewDay();
+    if (toISODate(new Date()) !== today) void startNewDay();
     const state = displayState(now, entryWindow);
     if (root.dataset.phase === state.phase) return;
     root.dataset.phase = state.phase;
@@ -148,7 +150,7 @@ export async function renderDashboard(container, { pc = false } = {}) {
   function tick() {
     const ring = /** @type {HTMLElement | null} */ (resultBox.querySelector('.ring'));
     if (!ring || !countdownEnd) return;
-    const now = new Date();
+    const now = pontoNow();
     const left = countdownEnd.getTime() - now.getTime();
     updateCountdownRing(ring, { now, end: countdownEnd, totalMs: SHIFT_MS });
     if (left <= 0 && countdownRunning) toast('Fim do turno! Bata o ponto de saída.', 'info');
@@ -157,7 +159,7 @@ export async function renderDashboard(container, { pc = false } = {}) {
 
   function renderResult() {
     countdownRunning = false;
-    countdownEnd = current ? exitDate(current, new Date()) : null;
+    countdownEnd = current ? exitDate(current, pontoNow()) : null;
     resultBox.classList.toggle('is-empty', !current);
     renderNow();
     if (!current) {
@@ -271,7 +273,7 @@ export async function renderDashboard(container, { pc = false } = {}) {
   resumeReminders();
   window.addEventListener('online', resumeReminders);
   nowBtn.addEventListener('click', () => {
-    const state = displayState(new Date(), entryWindow);
+    const state = displayState(pontoNow(), entryWindow);
     if (state.phase !== 'open') return;
     picker.setValue(state.entry);
     void persist();
