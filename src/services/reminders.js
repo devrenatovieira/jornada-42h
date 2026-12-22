@@ -40,7 +40,15 @@ async function getSubscription() {
   return registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToBytes(publicKey) });
 }
 
-/** @param {{ id: string, exitAt: string } | null} state */
+/** @typedef {{ id: string, exitAt: string, endpoint?: string }} ReminderState endpoint: inscrição que recebe os avisos (só depois de agendados) */
+
+/** @returns {Promise<ReminderState | null>} */
+async function readState() {
+  const response = await (await caches.open(STATE_CACHE)).match(STATE_URL);
+  return response ? response.json() : null;
+}
+
+/** @param {ReminderState | null} state */
 async function saveState(state) {
   const cache = await caches.open(STATE_CACHE);
   if (state) await cache.put(STATE_URL, new Response(JSON.stringify(state), { headers: { 'Content-Type': 'application/json' } }));
@@ -67,28 +75,50 @@ export async function disableReminders() {
   await (await registration.pushManager.getSubscription())?.unsubscribe();
 }
 
+/** Um agendamento por vez: consultas seguidas não se atropelam. @type {Promise<unknown>} */
+let queue = Promise.resolve();
+
 /**
- * Agenda os avisos para a saída de hoje de quem entrou em `entry` ("HH:MM", horário local).
+ * Garante os avisos para a saída de hoje de quem entrou em `entry` ("HH:MM", horário local).
+ * Pode ser chamada de novo à vontade: só agenda se ainda não houver avisos dessa saída para esta inscrição.
  * Não faz nada se os lembretes estiverem desligados ou se a saída já passou.
  * @param {string} entry
  * @param {Date} [now]
  * @returns {Promise<{ exitLabel: string } | null>}
  */
-export async function scheduleExitReminders(entry, now = new Date()) {
+export function scheduleExitReminders(entry, now = new Date()) {
+  const result = queue.then(() => schedule(entry, now));
+  queue = result.catch(() => {});
+  return result;
+}
+
+/** @param {string} entry @param {Date} now @returns {Promise<{ exitLabel: string } | null>} */
+async function schedule(entry, now) {
   if (reminderStatus() !== 'on') return null;
   const exitLabel = calculateExit(entry);
   const exit = exitDate(entry, now);
-  if (exit <= now) return null;
-
-  const subscription = await getSubscription();
   const id = crypto.randomUUID();
   const exitAt = exit.toISOString(); // UTC; o texto exibido vai em exitLabel
+  if (exit <= now) {
+    await saveState({ id, exitAt }); // descarta avisos pendentes de um horário corrigido
+    return null;
+  }
+
+  const subscription = await getSubscription();
+  const { endpoint } = subscription;
+  const previous = await readState();
+  if (previous?.endpoint === endpoint && previous.exitAt === exitAt) return { exitLabel };
+
+  // O id novo entra antes do envio (um aviso imediato já o encontra e os antigos são descartados);
+  // o endpoint, só depois da confirmação: sem ele, a próxima chamada agenda de novo.
   await saveState({ id, exitAt });
   const response = await fetch('./api/reminders', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ id, exitAt, exitLabel, subscription: subscription.toJSON() }),
-  });
-  if (!response.ok) throw new Error('Não foi possível agendar os lembretes de saída.');
+    keepalive: true, // termina mesmo se a página for fechada
+  }).catch(() => null);
+  if (!response?.ok) throw new Error('Não foi possível agendar os lembretes de saída. Abra o app de novo para tentar outra vez.');
+  await saveState({ id, exitAt, endpoint });
   return { exitLabel };
 }

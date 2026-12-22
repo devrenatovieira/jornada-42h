@@ -14,7 +14,7 @@ Quatro áreas, nada além disso:
 
 | Área | O que faz |
 | --- | --- |
-| **Início** | Mesmo visual do painel, para uso pessoal: a chegada fica **fixa** no horário informado (digitado ou por **Cheguei agora**). Saudação, resumo (jornada diária 8h24 · intervalo 1h · semanal 42h), **saída em destaque**, o **timer regressivo em círculo** até o fim do turno (o arco encolhe, os traços marcam os segundos e as cores acompanham a hora do dia) e as últimas consultas. O botão no canto do cabeçalho abre em **tela cheia**, sem o menu (Esc ou o mesmo botão para sair; não aparece no iPhone, que não permite). |
+| **Início** | Mesmo visual do painel, para uso pessoal: a chegada fica **fixa** no horário informado (digitado ou por **Cheguei agora**). Saudação, resumo (jornada diária 8h24 · intervalo 1h · semanal 42h), **saída em destaque**, o **timer regressivo em círculo** até o fim do turno (o arco encolhe, os traços marcam os segundos as cores acompanham a hora do dia e, dentro dele, o sol percorre o céu; à noite aparece a Lua na fase real) e as últimas consultas. O botão no canto do cabeçalho abre em **tela cheia**, sem o menu (Esc ou o mesmo botão para sair; não aparece no iPhone, que não permite). |
 | **Tabela** | Todas as entradas da janela configurada (91 no padrão 07:00–08:30) com a saída de cada uma. Pesquisa e botão de copiar. |
 | **Histórico** | Consultas salvas (data, entrada, saída prevista), com exclusão. |
 | **Configurações** | Nome, horário de entrada (início e limite), tema claro/escuro, exportação em JSON e limpeza dos dados (com confirmação). |
@@ -52,7 +52,7 @@ No Início, no modo PC e no painel, as cores do fundo mudam aos poucos ao longo 
 
 No **Início**, toque em **Avisar na saída** e permita as notificações. A cada consulta, o app agenda avisos **10, 5, 2 e 1 minuto antes** e **na hora** da saída, que chegam **mesmo com o site fechado**.
 
-- Como funciona: o navegador assina o Web Push (chaves VAPID) → `POST /api/reminders` valida o pedido (saída em UTC, serviço de push conhecido) e publica 5 mensagens com atraso no **Vercel Queues** (tópico `exit-reminders`) → na hora, `api/queues/exit-reminder.js` envia o push → o Service Worker mostra a notificação. Se o horário for corrigido, os avisos do agendamento antigo são descartados.
+- Como funciona: o navegador assina o Web Push (chaves VAPID) → `POST /api/reminders` valida o pedido (saída em UTC, serviço de push conhecido) e publica 5 mensagens com atraso no **Vercel Queues** (tópico `exit-reminders`) → na hora, `api/queues/exit-reminder.js` envia o push → o Service Worker mostra a notificação. Se o horário for corrigido, os avisos do agendamento antigo são descartados. Se o agendamento falhar (sem rede, por exemplo), o app tenta de novo quando a conexão voltar ou na próxima abertura.
 - Variáveis de ambiente (Vercel, produção): `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (sensível), `VAPID_SUBJECT`.
 - **Celular Android / PC (Chrome, Edge, Firefox):** funciona com a aba fechada; no PC o navegador precisa estar em execução (pode ficar em segundo plano).
 - **iPhone/iPad:** só com o app instalado (Compartilhar → Adicionar à Tela de Início, iOS 16.4+).

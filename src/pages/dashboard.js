@@ -214,14 +214,13 @@ export async function renderDashboard(container, { pc = false } = {}) {
       ${action}`;
   }
 
-  /** Agenda os avisos da saída de hoje (só se os lembretes estiverem ativos). @param {string} entry */
+  /** Agenda os avisos da saída de hoje (só se os lembretes estiverem ativos e ainda não agendados). @param {string} entry */
   async function remind(entry) {
+    if (!navigator.onLine) return; // retoma no evento "online"
     try {
       const scheduled = await scheduleExitReminders(entry);
-      if (scheduled) {
-        remindedExit = scheduled.exitLabel;
-        renderReminders();
-      }
+      remindedExit = scheduled?.exitLabel ?? null;
+      renderReminders();
     } catch (error) {
       toast(errorMessage(error), 'error');
     }
@@ -262,6 +261,12 @@ export async function renderDashboard(container, { pc = false } = {}) {
   tickClock();
   renderRecent(recent);
   renderReminders();
+  // Agendamento que falhou antes (sem rede, inscrição trocada) é refeito ao abrir ou ao voltar a conexão.
+  const resumeReminders = () => {
+    if (lastSaved) void remind(lastSaved);
+  };
+  resumeReminders();
+  window.addEventListener('online', resumeReminders);
   nowBtn.addEventListener('click', () => {
     const state = displayState(new Date(), entryWindow);
     if (state.phase !== 'open') return;
@@ -309,6 +314,7 @@ export async function renderDashboard(container, { pc = false } = {}) {
   return () => {
     clearInterval(countdown);
     unbindFullscreen();
+    window.removeEventListener('online', resumeReminders);
     void persist();
   };
 }

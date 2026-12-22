@@ -5,6 +5,7 @@ import { chromiumLaunchOptions } from './scripts/browser.mjs';
 
 const PORT = 4174;
 
+// channel 'chromium': o Chromium completo; o "headless shell" padrão bloqueia notificações.
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: false,
@@ -17,7 +18,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'], launchOptions: chromiumLaunchOptions() } },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'], launchOptions: chromiumLaunchOptions(), channel: 'chromium' } },
   ],
   webServer: {
     command: `node scripts/serve.mjs ${PORT}`,

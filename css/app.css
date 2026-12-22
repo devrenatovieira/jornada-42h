@@ -1599,6 +1599,14 @@ body.is-home .view {
   width: 66%;
   text-align: center;
 }
+/* Mantém o espaço do sol/da Lua acima do texto. */
+.ring__icon {
+  display: block;
+  height: 9cqw;
+}
+.is-night .ring__icon {
+  height: 13cqw;
+}
 .ring__icon .icon {
   display: block;
   width: 9cqw;
@@ -1618,6 +1626,86 @@ body.is-home .view {
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
   color: var(--d-text);
+}
+/* Céu dentro do círculo */
+.ring__orbit {
+  fill: none;
+  stroke: var(--ring-to);
+  stroke-width: 1;
+  stroke-dasharray: 1 5;
+  stroke-linecap: round;
+  opacity: 0.35;
+}
+.ring__sun,
+.ring__weather {
+  transition: transform 1s, opacity 1s;
+}
+.ring__sun {
+  stroke: var(--ring-to);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+.ring__sun-glow {
+  fill: var(--ring-to);
+  stroke: none;
+  opacity: 0.16;
+}
+.ring__sun-core {
+  fill: var(--ring-to);
+  stroke: none;
+}
+.ring__stars {
+  fill: #fff;
+  opacity: 0.6;
+}
+.ring__moon-dark {
+  fill: rgba(190, 205, 255, 0.14);
+}
+.ring__moon-lit {
+  fill: #f1efe2;
+}
+.ring__craters {
+  fill: #6d7394;
+  opacity: 0.22;
+}
+.ring__cloud {
+  fill: #cfdbe4;
+}
+.ring__drops {
+  fill: none;
+  stroke: #a9d4f2;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  opacity: 0;
+}
+.ring__weather {
+  opacity: 0;
+}
+[data-weather='clouds'] .ring__weather,
+[data-weather='rain'] .ring__weather,
+[data-weather='storm'] .ring__weather {
+  opacity: 0.9;
+}
+[data-weather='rain'] .ring__drops,
+[data-weather='storm'] .ring__drops {
+  opacity: 1;
+}
+[data-weather='rain'] .ring__sun,
+[data-weather='storm'] .ring__sun {
+  opacity: 0.4;
+}
+.ring:not(.is-night) :is(.ring__moon, .ring__stars),
+.ring.is-night :is(.ring__sun, .ring__orbit) {
+  display: none;
+}
+.ring__phase {
+  font-size: max(11px, 4.2cqw);
+  font-weight: 600;
+  color: var(--d-muted);
+}
+.ring__phase:empty {
+  display: none;
 }
 .ring.is-done strong {
   font-size: 10.5cqw;
@@ -1857,6 +1945,14 @@ body.is-home .home.home--pc .ring {
   }
   :fullscreen body.is-home .home__center {
     grid-template-rows: minmax(0, 1fr);
+  }
+}
+@media (min-width: 1181px) and (max-height: 800px) {
+  :fullscreen body.is-home .home .summary {
+    display: none;
+  }
+  :fullscreen body.is-home .home__side {
+    grid-template-rows: auto minmax(0, 1fr);
   }
 }
 @media (max-width: 1180px) {

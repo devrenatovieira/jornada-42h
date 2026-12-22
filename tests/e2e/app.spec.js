@@ -388,18 +388,23 @@ test.describe('Painel (display)', () => {
   });
 });
 
-test('lembretes de saída: ativa, agenda 17:06 em UTC e desativa', async ({ page }) => {
+async function fakePush(page) {
   // Push real depende do serviço do navegador: aqui a permissão e a inscrição são simuladas.
   await page.addInitScript(() => {
-    Object.defineProperty(Notification, 'permission', { get: () => (window.__perm ?? 'default') });
-    Notification.requestPermission = async () => (window.__perm = 'granted');
-    const fake = { toJSON: () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/teste', keys: { p256dh: 'BPk', auth: 'au' } }), unsubscribe: async () => true };
+    Object.defineProperty(Notification, 'permission', { get: () => (localStorage.getItem('test:perm') ?? 'default') });
+    Notification.requestPermission = async () => (localStorage.setItem('test:perm', 'granted'), 'granted');
+    const endpoint = 'https://fcm.googleapis.com/fcm/send/teste';
+    const fake = { endpoint, toJSON: () => ({ endpoint, keys: { p256dh: 'BPk', auth: 'au' } }), unsubscribe: async () => true };
     PushManager.prototype.getSubscription = async () => (window.__subscribed ? fake : null);
     PushManager.prototype.subscribe = async () => ((window.__subscribed = true), fake);
   });
+  await page.route('**/api/push-key', (route) => route.fulfill({ json: { publicKey: 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U' } }));
+}
+
+test('lembretes de saída: ativa, agenda 17:06 em UTC e desativa', async ({ page }) => {
+  await fakePush(page);
   /** @type {any[]} */
   const requests = [];
-  await page.route('**/api/push-key', (route) => route.fulfill({ json: { publicKey: 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U' } }));
   await page.route('**/api/reminders', async (route) => {
     requests.push(route.request().postDataJSON());
     await route.fulfill({ status: 201, json: { scheduled: [10, 5, 2, 1, 0] } });
@@ -644,4 +649,55 @@ test('fundo: muda com a hora e vira chuva quando chove em Manaus', async ({ page
   await expect(page.locator('.sky__rain').first()).toBeVisible();
   await page.clock.runFor(1_000);
   await expect(page.getByTestId('weather')).toHaveText('25° · Chuva');
+});
+
+test('timer: sol de dia e, à noite, a Lua na fase real', async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.clock.install({ time: new Date(2026, 11, 23, 12, 0) });
+  await openApp(page);
+  await consult(page, '08:30');
+  await expect(page.locator('.ring__sun')).toBeVisible();
+  await expect(page.locator('.ring__moon')).toBeHidden();
+  await page.clock.fastForward(8 * 3_600_000); // 20:00, véspera da cheia de 24/12
+  await expect(page.locator('.ring__moon')).toBeVisible();
+  await expect(page.locator('.ring__sun')).toBeHidden();
+  await expect(page.locator('.ring__phase')).toHaveText('Lua cheia');
+  expect(errors).toEqual([]);
+});
+
+test('lembretes: agendamento que falhou é refeito ao abrir, sem repetir, e corrigir o horário descarta o antigo', async ({ page }) => {
+  await fakePush(page);
+  /** @type {any[]} */
+  const requests = [];
+  let status = 503;
+  await page.route('**/api/reminders', async (route) => {
+    requests.push(route.request().postDataJSON());
+    await route.fulfill({ status, json: {} });
+  });
+  const state = () => page.evaluate(async () => (await (await caches.open('zire-reminder-state')).match('/__reminder-state.json'))?.json());
+  const d = new Date();
+  d.setHours(17, 0, 0, 0);
+  await page.clock.setFixedTime(d);
+  await openApp(page);
+  await consult(page, '07:42');
+  await expect(page.locator('.recent__item')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Avisar na saída' }).click();
+  await expect(page.locator('.toast')).toContainText('Não foi possível agendar');
+  expect(requests).toHaveLength(1);
+
+  status = 201;
+  await page.reload();
+  await expect(page.getByTestId('reminders')).toContainText('saída das 17:06');
+  expect(requests).toHaveLength(2);
+  await expect.poll(async () => (await state()).id).toBe(requests[1].id);
+
+  await page.reload(); // já agendado: não repete
+  await expect(page.getByTestId('reminders')).toContainText('saída das 17:06');
+  expect(requests).toHaveLength(2);
+
+  // A chegada era 07:30 (saída 16:54, já passou): os avisos das 17:06 deixam de valer.
+  await consult(page, '07:30');
+  await expect.poll(async () => (await state()).id).not.toBe(requests[1].id);
+  expect(requests).toHaveLength(2);
+  await expect(page.getByTestId('reminders')).not.toContainText('17:06');
 });
