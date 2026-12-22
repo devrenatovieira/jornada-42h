@@ -377,8 +377,10 @@ test.describe('Painel (display)', () => {
     await expect(page.getByTestId('now-button')).toBeHidden();
     await expect(page.getByTestId('display-notice')).toContainText('Entrada encerrada às 08:30');
     await expect(page.getByTestId('fixed-exit')).toHaveText('17:54');
-    // A hora atual aparece no campo mesmo depois do limite, com a saída fixa no resultado.
-    await expect(page.getByTestId('display-value')).toHaveText('08:31');
+    // A chegada para em 08:30 (só o relógio do cabeçalho continua), com a saída fixa no resultado.
+    await expect(page.getByTestId('display-value')).toHaveText('08:30');
+    await expect(page.getByTestId('display-value')).not.toHaveClass(/is-live/);
+    await expect(page.getByTestId('display-clock')).toHaveText('08:31');
     await expect(page.getByTestId('display-exit')).toHaveText('17:54');
     await expect(page.getByTestId('recent-entries').locator('li').first()).toContainText('08:26');
     await expect(page.getByTestId('recent-entries').locator('li').last()).toContainText('08:30');
@@ -420,6 +422,52 @@ test('lembretes de saída: ativa, agenda 17:06 em UTC e desativa', async ({ page
 
   await page.getByRole('button', { name: 'Desativar' }).click();
   await expect(page.getByRole('button', { name: 'Avisar na saída' })).toBeVisible();
+});
+
+test('painel: a chegada acompanha o relógio e para em 08:30', async ({ page }) => {
+  const d = new Date();
+  d.setHours(8, 29, 30, 0);
+  await page.clock.install({ time: d });
+  await openApp(page, '/painel');
+  await expect(page.getByTestId('display-value')).toHaveText('08:29');
+  await page.clock.runFor(60_000);
+  await expect(page.getByTestId('display-value')).toHaveText('08:30');
+  await page.clock.runFor(5 * 60_000);
+  await expect(page.getByTestId('display-clock')).toHaveText(/08:3[56]/);
+  await expect(page.getByTestId('display-value')).toHaveText('08:30');
+  await expect(page.getByTestId('display-exit')).toHaveText('17:54');
+});
+
+test('início: "Cheguei agora" fixa a chegada, que não acompanha o relógio', async ({ page }) => {
+  const errors = trackErrors(page);
+  const d = new Date();
+  d.setHours(7, 42, 0, 0);
+  await page.clock.install({ time: d });
+  await openApp(page);
+  await expect(page.getByTestId('entry-input')).toHaveValue('');
+  await page.getByTestId('now-button').click();
+  await expect(page.getByTestId('now-button')).toHaveText('Chegada às 07:42');
+  await expect(page.getByTestId('now-button')).toBeDisabled();
+  await expect(page.locator('.recent__item')).toHaveCount(1);
+  await page.clock.runFor(10 * 60_000);
+  await expect(page.getByTestId('home-clock')).toHaveText(/07:5[23]/);
+  await expect(page.getByTestId('entry-input')).toHaveValue('07:42');
+  await expect(page.getByTestId('result-exit')).toHaveText('17:06');
+  await page.reload();
+  await expect(page.getByTestId('entry-input')).toHaveValue('07:42');
+  expect(errors).toEqual([]);
+});
+
+test('início: sem teclado na tela e com aviso de entrada encerrada', async ({ page }) => {
+  const d = new Date();
+  d.setHours(9, 15, 0, 0);
+  await page.clock.setFixedTime(d);
+  await openApp(page);
+  await expect(page.getByTestId('now-button')).toBeHidden();
+  await expect(page.getByTestId('home-notice')).toContainText('Entrada encerrada às 08:30');
+  await expect(page.locator('.keypad')).toHaveCount(0);
+  await page.keyboard.type('0815'); // o campo já abre com foco
+  await expect(page.getByTestId('result-exit')).toHaveText('17:39');
 });
 
 test('painel: horário digitado volta para a hora atual 1 minuto após a última edição', async ({ page }) => {

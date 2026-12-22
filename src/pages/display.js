@@ -7,15 +7,11 @@ import { RULES, calculateExit, displayState, formatDuration, recentEntries } fro
 import { validateEntry } from '../core/validation.js';
 import { getEntryWindow } from '../database/settingsRepository.js';
 import { icon } from '../ui/dom.js';
+import { brandLogos, brandVideo, clock, clockLabel, entryNotice, startBrandVideo, updateClock } from '../ui/display-parts.js';
 
 /** Horário digitado à mão volta para a hora atual 1 minuto depois da última edição. */
 const IDLE_RESET_MS = 60_000;
 const APP_URL = 'jornada-42h.vercel.app';
-/** Os primeiros quadros do vídeo do Zire são um flash branco: o loop recomeça depois dele. */
-const VIDEO_START = 0.4;
-
-const dateFormat = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
-const pad = (/** @type {number} */ n) => String(n).padStart(2, '0');
 
 /** @type {import('../router.js').Route['render']} */
 export async function renderDisplay(container) {
@@ -25,17 +21,13 @@ export async function renderDisplay(container) {
     <div class="display" data-testid="display">
       <header class="display__header">
         <div class="display__brand">
-          <video class="display__logo" src="./assets/brand/zire.mp4#t=${VIDEO_START}" autoplay muted playsinline preload="auto"
-            aria-hidden="true" disablepictureinpicture disableremoteplayback></video>
+          ${brandVideo()}
           <div>
             <strong>Zire Timer</strong>
             <span>Consulte seu horário de saída</span>
           </div>
         </div>
-        <div class="display__clock" aria-label="Hora atual">
-          <time class="display__time" data-testid="display-clock"></time>
-          <span class="display__date"></span>
-        </div>
+        ${clock('display-clock')}
         <button type="button" class="display__fs" data-fullscreen aria-label="Tela cheia">${icon('maximize', 26)}</button>
       </header>
 
@@ -77,17 +69,13 @@ export async function renderDisplay(container) {
 
       <footer class="display__footer">
         <p class="display__signature" data-testid="signature">Desenvolvido pelo <strong>Time de Desenvolvimento de Novos Projetos</strong></p>
-        <div class="display__logos">
-          <img src="./assets/brand/transire.png" alt="Transire" height="40" />
-          <img src="./assets/brand/amazonas-inovare.png" alt="Amazonas Inovare" height="36" />
-        </div>
+        ${brandLogos()}
       </footer>
     </div>`;
 
   const root = /** @type {HTMLElement} */ (container.querySelector('.display'));
   const $ = (/** @type {string} */ sel) => /** @type {HTMLElement} */ (root.querySelector(sel));
   const clockEl = $('.display__time');
-  const dateEl = $('.display__date');
   const valueEl = $('.display__value');
   const msgEl = $('.display__msg');
   const resultEl = $('.display__result');
@@ -95,12 +83,7 @@ export async function renderDisplay(container) {
   const recentEl = $('.display__recent-list');
   const nowBtn = $('[data-now]');
   const fsBtn = $('[data-fullscreen]');
-  const logo = /** @type {HTMLVideoElement} */ ($('.display__logo'));
-  logo.addEventListener('ended', () => {
-    logo.currentTime = VIDEO_START;
-    void logo.play().catch(() => {});
-  });
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) logo.autoplay = false;
+  startBrandVideo(root);
 
   let digits = '';
   /** @type {string} minuto exibido no modo "hora atual" (re-renderiza só quando muda) */
@@ -113,7 +96,7 @@ export async function renderDisplay(container) {
 
   /**
    * Sem nada digitado, o campo mostra a hora atual ("modo ao vivo"): dentro da janela já calcula a saída
-   * (06:55–06:59 conta como 07:00); depois do limite mostra a saída fixa; antes de 06:55 só a hora.
+   * (06:55–06:59 conta como 07:00); depois do limite a chegada para no limite (08:30) com a saída fixa; antes de 06:55 só a hora.
    * Com dígitos: "742" → "07:42" quando já é um horário válido; senão máscara parcial.
    * @returns {{ shown: string, live?: boolean, fixedExit?: string, note?: string | null,
    *   result: ReturnType<typeof validateEntry> | null }}
@@ -121,13 +104,13 @@ export async function renderDisplay(container) {
   function evaluate() {
     if (!digits) {
       const now = new Date();
-      const shown = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      const shown = clockLabel(now);
       const state = displayState(now, entryWindow);
       if (state.phase === 'open') {
         const note = shown !== state.entry ? `Chegada às ${shown} conta como ${state.entry}` : null;
         return { shown, live: true, note, result: { valid: true, value: state.entry } };
       }
-      if (state.phase === 'closed') return { shown, live: true, fixedExit: state.lastExit, result: null };
+      if (state.phase === 'closed') return { shown: entryWindow.maximumEntry, fixedExit: state.lastExit, result: null };
       return { shown, live: true, result: null };
     }
     const masked = digits.length > 2 ? `${digits.slice(0, 2)}:${digits.slice(2)}` : digits;
@@ -147,8 +130,12 @@ export async function renderDisplay(container) {
     const error = result && !result.valid ? result.error : '';
     valueEl.classList.toggle('is-invalid', Boolean(error));
     msgEl.classList.toggle('is-error', Boolean(error));
-    msgEl.textContent =
-      error || (live ? 'Hora atual · chegou antes? Digite abaixo' : `Entradas de ${entryWindow.minimumEntry} a ${entryWindow.maximumEntry}`);
+    const hint = live
+      ? 'Hora atual · chegou antes? Digite abaixo'
+      : fixedExit
+        ? 'Chegou antes? Digite abaixo'
+        : `Entradas de ${entryWindow.minimumEntry} a ${entryWindow.maximumEntry}`;
+    msgEl.textContent = error || hint;
 
     if (fixedExit) {
       resultEl.classList.remove('is-empty');
@@ -194,10 +181,7 @@ export async function renderDisplay(container) {
 
   function tick() {
     const now = new Date();
-    clockEl.textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
-    clockEl.dataset.seconds = pad(now.getSeconds());
-    const date = dateFormat.format(now);
-    dateEl.textContent = date.charAt(0).toUpperCase() + date.slice(1);
+    updateClock(root, now);
     if (liveMinute !== clockEl.textContent) render();
 
     const state = displayState(now, entryWindow);
@@ -207,22 +191,7 @@ export async function renderDisplay(container) {
 
     nowBtn.hidden = state.phase !== 'open';
     root.dataset.phase = state.phase;
-    if (state.phase === 'closed') {
-      noticeEl.innerHTML = `
-        <span class="display__notice-label">${icon('triangle-alert', 22)} Entrada encerrada às ${entryWindow.maximumEntry}</span>
-        <p>Após ${entryWindow.maximumEntry}, vale o horário fixo de saída:</p>
-        <strong data-testid="fixed-exit">${state.lastExit}</strong>`;
-    } else if (state.phase === 'before') {
-      noticeEl.innerHTML = `
-        <span class="display__notice-label">${icon('info', 22)} Botão “Agora” a partir de ${state.opensAt}</span>
-        <p>Último horário de saída do dia:</p>
-        <strong>${state.lastExit}</strong>`;
-    } else {
-      noticeEl.innerHTML = `
-        <span class="display__notice-label">${icon('clock', 22)} Entrada aberta até ${entryWindow.maximumEntry}</span>
-        <p>Último horário de saída do dia:</p>
-        <strong>${state.lastExit}</strong>`;
-    }
+    noticeEl.innerHTML = entryNotice(state, entryWindow);
   }
 
   function onNow() {
@@ -293,15 +262,15 @@ export async function renderDisplay(container) {
   tick();
   render();
   // Alinha o relógio à virada de cada segundo.
-  let clock = 0;
+  let ticker = 0;
   const startClock = window.setTimeout(() => {
     tick();
-    clock = window.setInterval(tick, 1000);
+    ticker = window.setInterval(tick, 1000);
   }, 1000 - (Date.now() % 1000));
 
   return () => {
     clearTimeout(startClock);
-    clearInterval(clock);
+    clearInterval(ticker);
     clearTimeout(idleTimer);
     document.removeEventListener('keydown', onKey);
     document.removeEventListener('fullscreenchange', syncFullscreenButton);

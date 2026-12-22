@@ -16,7 +16,7 @@ export function createEntryPicker({ value = '', entryWindow = DEFAULT_WINDOW, on
   const root = document.createElement('div');
   root.className = 'entry-picker';
   root.innerHTML = `
-    <label class="entry-picker__label" for="entry-input">Horário de entrada</label>
+    <label class="entry-picker__label" for="entry-input">Que horas você chegou?</label>
     <div class="entry-picker__control">
       <button type="button" class="stepper" data-step="-1" aria-label="Diminuir um minuto">${icon('minus', 20)}</button>
       <input id="entry-input" class="entry-picker__input" type="text" inputmode="numeric" autocomplete="off"

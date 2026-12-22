@@ -21,6 +21,7 @@ const ROUTES = [
 ];
 
 const DISPLAY_PATH = '/painel';
+const HOME_PATH = '/dashboard';
 
 function renderNav() {
   /** @type {HTMLElement} */ (document.getElementById('nav')).innerHTML = ROUTES.map(
@@ -56,6 +57,7 @@ async function main() {
     fallback: '/dashboard',
     onChange(route) {
       document.body.classList.toggle('is-display', route.path === DISPLAY_PATH);
+      document.body.classList.toggle('is-home', route.path === HOME_PATH);
       document.querySelectorAll('[data-path]').forEach((link) => {
         const active = link.getAttribute('data-path') === route.path;
         link.classList.toggle('is-active', active);

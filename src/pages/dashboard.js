@@ -1,11 +1,15 @@
-/** Dashboard: saudação, resumo da jornada, consulta da saída e últimas consultas. */
-import { RULES, STAY_MINUTES, calculateExit, exitDate, formatCountdown, formatDuration, formatDateBR, toISODate } from '../core/calculations.js';
+/**
+ * Início: mesmo visual do painel, para uso pessoal. A chegada fica fixa no horário informado
+ * (não acompanha o relógio, como no painel), com timer, lembretes e últimas consultas.
+ */
+import { RULES, calculateExit, displayState, exitDate, formatCountdown, formatDuration, formatDateBR, toISODate } from '../core/calculations.js';
 import { getProfile } from '../database/usersRepository.js';
 import { saveQuery, listHistory } from '../database/historyRepository.js';
 import { getEntryWindow } from '../database/settingsRepository.js';
 import { validateEntry } from '../core/validation.js';
 import { icon, escapeHtml, copyText } from '../ui/dom.js';
 import { createEntryPicker } from '../ui/entry-picker.js';
+import { brandLogos, brandVideo, clock, entryNotice, startBrandVideo, updateClock } from '../ui/display-parts.js';
 import { toast, errorMessage } from '../ui/toast.js';
 import { reminderStatus, enableReminders, disableReminders, scheduleExitReminders } from '../services/reminders.js';
 
@@ -18,33 +22,57 @@ export async function renderDashboard(container) {
   const firstName = profile?.name?.split(' ')[0];
 
   container.innerHTML = `
-    <header class="page-header">
-      <h1 data-testid="greeting">${firstName ? `Olá, ${escapeHtml(firstName)}!` : 'Olá! Bem-vindo ao Zire Timer.'}</h1>
-      <p>Informe seu horário de entrada para ver a saída prevista.</p>
-    </header>
+    <div class="home">
+      <header class="home__header">
+        <div class="display__brand">
+          ${brandVideo()}
+          <div>
+            <h1 data-testid="greeting">${firstName ? `Olá, ${escapeHtml(firstName)}!` : 'Olá! Bem-vindo ao Zire Timer.'}</h1>
+            <p>Informe sua chegada para ver o horário de saída.</p>
+          </div>
+        </div>
+        ${clock('home-clock')}
+      </header>
 
-    <ul class="summary" aria-label="Resumo da jornada">
-      <li>${icon('briefcase')}<span>Jornada diária</span><strong>${formatDuration(RULES.dailyWorkMinutes)}</strong></li>
-      <li>${icon('coffee')}<span>Intervalo</span><strong>${formatDuration(RULES.breakMinutes)}</strong></li>
-      <li>${icon('calendar-days')}<span>Jornada semanal</span><strong>${RULES.weeklyHours}h</strong></li>
-    </ul>
+      <div class="home__main">
+        <section class="home__panel home__entry" aria-label="Horário de chegada">
+          <div class="home__picker"></div>
+          <button type="button" class="display__now" data-now data-testid="now-button" hidden></button>
+        </section>
 
-    <section class="card consult" aria-label="Consultar horário de saída">
-      <div class="consult__picker"></div>
-      <div class="consult__result" data-testid="result" aria-live="polite"></div>
-    </section>
+        <div class="home__center">
+          <section class="display__result" data-testid="result" aria-live="polite"></section>
+          <section class="home__panel">
+            <div class="card__header">
+              <h2>Últimas consultas</h2>
+              <a href="#/historico" class="link">Ver histórico ${icon('arrow-right', 16)}</a>
+            </div>
+            <div data-recent></div>
+          </section>
+        </div>
 
-    <section class="card reminders" data-testid="reminders" aria-live="polite"></section>
-
-    <section class="card">
-      <div class="card__header">
-        <h2>Últimas consultas</h2>
-        <a href="#/historico" class="link">Ver histórico ${icon('arrow-right', 16)}</a>
+        <aside class="home__side">
+          <div class="display__notice" data-testid="home-notice"></div>
+          <ul class="summary" aria-label="Resumo da jornada">
+            <li>${icon('briefcase')}<span>Jornada diária</span><strong>${formatDuration(RULES.dailyWorkMinutes)}</strong></li>
+            <li>${icon('coffee')}<span>Intervalo</span><strong>${formatDuration(RULES.breakMinutes)}</strong></li>
+            <li>${icon('calendar-days')}<span>Jornada semanal</span><strong>${RULES.weeklyHours}h</strong></li>
+          </ul>
+          <section class="home__panel reminders" data-testid="reminders" aria-live="polite"></section>
+        </aside>
       </div>
-      <div data-recent></div>
-    </section>`;
 
-  const resultBox = /** @type {HTMLElement} */ (container.querySelector('.consult__result'));
+      <footer class="display__footer">
+        <p class="display__signature">Desenvolvido pelo <strong>Time de Desenvolvimento de Novos Projetos</strong></p>
+        ${brandLogos()}
+      </footer>
+    </div>`;
+
+  const root = /** @type {HTMLElement} */ (container.querySelector('.home'));
+  const nowBtn = /** @type {HTMLButtonElement} */ (root.querySelector('[data-now]'));
+  const noticeBox = /** @type {HTMLElement} */ (root.querySelector('.display__notice'));
+  startBrandVideo(root);
+  const resultBox = /** @type {HTMLElement} */ (container.querySelector('.display__result'));
   const recentBox = /** @type {HTMLElement} */ (container.querySelector('[data-recent]'));
   const remindersBox = /** @type {HTMLElement} */ (container.querySelector('.reminders'));
   /** @type {string | null} saída com lembretes agendados nesta visita */
@@ -59,6 +87,28 @@ export async function renderDashboard(container) {
   let countdownRunning = false;
   /** Gravações em fila: consultas confirmadas em sequência rápida não se perdem nem se embaralham. */
   let queue = Promise.resolve();
+
+  /** "Cheguei agora": some fora da janela; com a chegada informada, vira a confirmação dela. */
+  function renderNow() {
+    nowBtn.hidden = displayState(new Date(), entryWindow).phase !== 'open';
+    nowBtn.disabled = Boolean(current);
+    const html = current ? `${icon('circle-check', 34)}<span>Chegada às ${current}</span>` : `${icon('clock', 34)}<span>Cheguei agora</span>`;
+    if (nowBtn.dataset.entry !== (current ?? '')) {
+      nowBtn.dataset.entry = current ?? '';
+      nowBtn.innerHTML = html;
+    }
+  }
+
+  /** Relógio do cabeçalho e aviso da janela de entrada (não mexe na chegada informada). */
+  function tickClock() {
+    const now = new Date();
+    updateClock(root, now);
+    const state = displayState(now, entryWindow);
+    if (root.dataset.phase === state.phase) return;
+    root.dataset.phase = state.phase;
+    noticeBox.innerHTML = entryNotice(state, entryWindow);
+    renderNow();
+  }
 
   /** Atualiza o timer; calcula pelo relógio, então não atrasa com a aba em segundo plano. */
   function tick() {
@@ -75,18 +125,18 @@ export async function renderDashboard(container) {
   function renderResult() {
     countdownRunning = false;
     countdownEnd = current ? exitDate(current, new Date()) : null;
+    resultBox.classList.toggle('is-empty', !current);
+    renderNow();
     if (!current) {
-      resultBox.innerHTML = `<div class="exit exit--empty">${icon('clock', 28)}<p>A saída prevista aparece aqui.</p></div>`;
+      resultBox.innerHTML = `${icon('clock', 64)}<p>Informe a hora de chegada<br />para ver o horário de saída.</p>`;
       return;
     }
     resultBox.innerHTML = `
-      <div class="exit">
-        <span class="exit__label">Saída prevista</span>
-        <strong class="exit__time" data-testid="result-exit">${calculateExit(current)}</strong>
-        <span class="exit__detail">${current} + ${formatDuration(RULES.dailyWorkMinutes)} de jornada + ${formatDuration(RULES.breakMinutes)} de intervalo (${formatDuration(STAY_MINUTES)})</span>
-        <div class="exit__countdown" role="timer" aria-live="off" data-testid="countdown"><span>Faltam para o fim do turno</span><strong></strong></div>
-        <button type="button" class="btn btn--on-dark" data-copy>${icon('copy', 16)} Copiar</button>
-      </div>`;
+      <span class="display__result-label">Sua saída</span>
+      <strong class="display__result-time" data-testid="result-exit">${calculateExit(current)}</strong>
+      <span class="display__result-detail">Entrada ${current} + ${formatDuration(RULES.dailyWorkMinutes)} de jornada + ${formatDuration(RULES.breakMinutes)} de intervalo</span>
+      <div class="home__countdown" role="timer" aria-live="off" data-testid="countdown"><span>Faltam para o fim do turno</span><strong></strong></div>
+      <button type="button" class="btn btn--on-dark" data-copy>${icon('copy', 16)} Copiar</button>`;
     tick();
   }
 
@@ -174,9 +224,16 @@ export async function renderDashboard(container) {
     },
     onSubmit: () => persist(),
   });
-  container.querySelector('.consult__picker')?.append(picker.element);
+  container.querySelector('.home__picker')?.append(picker.element);
+  tickClock();
   renderRecent(recent);
   renderReminders();
+  nowBtn.addEventListener('click', () => {
+    const state = displayState(new Date(), entryWindow);
+    if (state.phase !== 'open') return;
+    picker.setValue(state.entry);
+    void persist();
+  });
   remindersBox.addEventListener('click', async (e) => {
     const button = /** @type {HTMLButtonElement | null} */ (/** @type {HTMLElement} */ (e.target).closest('[data-reminders]'));
     if (!button) return;
@@ -210,7 +267,10 @@ export async function renderDashboard(container) {
     void persist(); // ação explícita: salva na hora (volta ao topo como consulta de hoje)
   });
 
-  const countdown = window.setInterval(tick, 1000);
+  const countdown = window.setInterval(() => {
+    tickClock();
+    tick();
+  }, 1000);
   // Ao sair da página, para o timer e salva a consulta pendente.
   return () => {
     clearInterval(countdown);
