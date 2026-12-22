@@ -262,6 +262,7 @@ test('navegação: 4 páginas + modo painel, sem erros de console', async ({ pag
     await expect(page.locator('#nav a.is-active')).toHaveText(label);
   }
   await page.locator('#nav a', { hasText: 'Modo painel' }).click();
+  await page.getByRole('button', { name: /^Display/ }).click();
   await expect(page.getByTestId('display')).toBeVisible();
   await page.goto('/#/dashboard');
   await expect(page.locator('.sidebar')).toBeVisible();
@@ -592,4 +593,55 @@ test('início: tela cheia opcional esconde o menu e termina ao sair da página',
   await expect(page.locator('.sidebar')).toBeVisible();
   await expect.poll(isFull).toBe(false);
   expect(errors).toEqual([]);
+});
+
+test('modo PC: só saída, limite e últimos horários; vira o dia sem a chegada de ontem', async ({ page }) => {
+  const errors = trackErrors(page);
+  const d = new Date();
+  d.setHours(8, 0, 0, 0);
+  await page.clock.install({ time: d });
+  await openApp(page);
+  await page.locator('#nav a', { hasText: 'Modo painel' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog')).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/dashboard$/);
+  await page.locator('#nav a', { hasText: 'Modo painel' }).click();
+  await page.getByRole('button', { name: /^PC/ }).click();
+  await expect(page).toHaveURL(/#\/pc$/);
+  await expect(page.locator('#nav a.is-active')).toHaveText('Modo painel');
+  await expect(page.getByTestId('entry-input')).toHaveCount(0);
+  await expect(page.locator('.summary, .reminders')).toHaveCount(0);
+
+  await page.getByTestId('now-button').click();
+  await expect(page.getByTestId('result-exit')).toHaveText('17:24');
+  await expect(page.getByTestId('now-button')).toBeHidden();
+  await expect(page.getByTestId('home-notice')).toContainText('Entrada aberta até 08:30');
+  await expect(page.locator('.recent__item')).toHaveCount(1);
+
+  await page.clock.fastForward(24 * 3_600_000);
+  await expect(page.getByTestId('result-exit')).toHaveCount(0);
+  await expect(page.getByTestId('now-button')).toBeVisible();
+  await expect(page.locator('.recent__item').first()).not.toContainText('Hoje');
+  expect(errors).toEqual([]);
+});
+
+test('fundo: muda com a hora e vira chuva quando chove em Manaus', async ({ page }) => {
+  let weather = { kind: 'clear', label: 'Sem chuva', temp: 30 };
+  await page.route('**/api/weather', (route) => route.fulfill({ json: weather }));
+  const d = new Date();
+  d.setHours(8, 0, 0, 0);
+  await page.clock.install({ time: d });
+  await openApp(page);
+  const top = () => page.evaluate(() => document.documentElement.style.getPropertyValue('--sky-top'));
+  expect(await top()).toBe('rgb(4, 98, 66)');
+  await expect(page.locator('.sky__rain').first()).toBeHidden();
+  await page.clock.fastForward(4 * 3_600_000);
+  await expect.poll(top).toBe('rgb(14, 92, 124)');
+
+  weather = { kind: 'rain', label: 'Chuva', temp: 25 };
+  await page.clock.runFor(4 * 60_000);
+  await expect(page.locator('body')).toHaveAttribute('data-weather', 'rain');
+  await expect(page.locator('.sky__rain').first()).toBeVisible();
+  await page.clock.runFor(1_000);
+  await expect(page.getByTestId('weather')).toHaveText('25° · Chuva');
 });

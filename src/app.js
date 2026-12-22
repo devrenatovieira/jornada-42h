@@ -9,8 +9,10 @@ import { renderTable } from './pages/table.js';
 import { renderHistory } from './pages/history.js';
 import { renderSettings } from './pages/settings.js';
 import { renderDisplay } from './pages/display.js';
+import { choiceDialog } from './ui/dialog.js';
+import { startSky } from './ui/sky.js';
 
-/** @type {Array<import('./router.js').Route & { icon: string, label: string, desktopOnly?: boolean }>} */
+/** @type {Array<import('./router.js').Route & { icon: string, label: string, desktopOnly?: boolean, hidden?: boolean }>} */
 const ROUTES = [
   { path: '/dashboard', title: 'Dashboard', label: 'Início', icon: 'layout-dashboard', render: renderDashboard },
   { path: '/tabela', title: 'Tabela de horários', label: 'Tabela', icon: 'table-2', render: renderTable },
@@ -18,15 +20,35 @@ const ROUTES = [
   { path: '/configuracoes', title: 'Configurações', label: 'Configurações', icon: 'settings', render: renderSettings },
   // Painel em tela cheia para o display compartilhado (também em /painel, via redirect da Vercel).
   { path: '/painel', title: 'Painel', label: 'Modo painel', icon: 'monitor', render: renderDisplay, desktopOnly: true },
+  // Início enxuto para deixar aberto no computador; aberto pela escolha do Modo painel.
+  { path: '/pc', title: 'Modo PC', label: 'Modo PC', icon: 'monitor', render: (el) => renderDashboard(el, { pc: true }), hidden: true },
 ];
 
 const DISPLAY_PATH = '/painel';
 const HOME_PATH = '/dashboard';
+const PC_PATH = '/pc';
 
 function renderNav() {
-  /** @type {HTMLElement} */ (document.getElementById('nav')).innerHTML = ROUTES.map(
+  /** @type {HTMLElement} */ (document.getElementById('nav')).innerHTML = ROUTES.filter((r) => !r.hidden).map(
     (r) => `<a href="#${r.path}" class="nav__link${r.desktopOnly ? ' nav__link--desktop' : ''}" data-path="${r.path}">${icon(r.icon, 20)}<span>${r.label}</span></a>`,
   ).join('');
+}
+
+/** "Modo painel" pergunta qual tela abrir; em nova aba (Ctrl/⌘ + clique) o link segue normal. */
+function setupModeChoice() {
+  document.querySelector(`[data-path="${DISPLAY_PATH}"]`)?.addEventListener('click', async (event) => {
+    const e = /** @type {MouseEvent} */ (event);
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    const path = await choiceDialog({
+      title: 'Como você quer usar?',
+      options: [
+        { value: DISPLAY_PATH, label: 'Display', description: 'Tela compartilhada, com teclado e QR code', icon: 'monitor' },
+        { value: PC_PATH, label: 'PC', description: 'Só a sua saída, o limite e os últimos horários', icon: 'layout-dashboard' },
+      ],
+    });
+    if (path) location.hash = path;
+  });
 }
 
 function registerServiceWorker() {
@@ -38,6 +60,8 @@ function registerServiceWorker() {
 
 async function main() {
   renderNav();
+  setupModeChoice();
+  startSky();
   registerServiceWorker();
   const view = /** @type {HTMLElement} */ (document.getElementById('view'));
 
@@ -57,9 +81,10 @@ async function main() {
     fallback: '/dashboard',
     onChange(route) {
       document.body.classList.toggle('is-display', route.path === DISPLAY_PATH);
-      document.body.classList.toggle('is-home', route.path === HOME_PATH);
+      document.body.classList.toggle('is-home', route.path === HOME_PATH || route.path === PC_PATH);
+      const navPath = route.path === PC_PATH ? DISPLAY_PATH : route.path;
       document.querySelectorAll('[data-path]').forEach((link) => {
-        const active = link.getAttribute('data-path') === route.path;
+        const active = link.getAttribute('data-path') === navPath;
         link.classList.toggle('is-active', active);
         if (active) link.setAttribute('aria-current', 'page');
         else link.removeAttribute('aria-current');

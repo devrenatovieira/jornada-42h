@@ -3,34 +3,27 @@
  * marcam os segundos e as cores acompanham a hora do dia (amanhecer → manhã → sol → pôr do sol → noite).
  */
 import { formatCountdown } from '../core/calculations.js';
+import { colorsAt, css } from '../core/day-colors.js';
 import { icon } from './dom.js';
 
-/** @typedef {[number, number, number]} Rgb */
 /** Cores do arco (início e ponta) em cada hora; entre duas horas, a cor é a mistura delas. */
-const DAY_COLORS = /** @type {Array<{ hour: number, from: Rgb, to: Rgb }>} */ ([
-  { hour: 0, from: [111, 140, 255], to: [167, 139, 250] },
-  { hour: 5, from: [111, 140, 255], to: [167, 139, 250] },
-  { hour: 6.5, from: [255, 178, 107], to: [255, 224, 138] },
-  { hour: 9, from: [95, 227, 161], to: [200, 230, 74] },
-  { hour: 12, from: [255, 183, 3], to: [255, 233, 92] },
-  { hour: 15, from: [255, 140, 66], to: [255, 200, 87] },
-  { hour: 17, from: [255, 94, 125], to: [255, 159, 104] },
-  { hour: 19, from: [139, 124, 255], to: [240, 138, 208] },
-  { hour: 21, from: [111, 140, 255], to: [167, 139, 250] },
-  { hour: 24, from: [111, 140, 255], to: [167, 139, 250] },
+const DAY_COLORS = /** @type {import('../core/day-colors.js').ColorStop[]} */ ([
+  { hour: 0, colors: [[111, 140, 255], [167, 139, 250]] },
+  { hour: 5, colors: [[111, 140, 255], [167, 139, 250]] },
+  { hour: 6.5, colors: [[255, 178, 107], [255, 224, 138]] },
+  { hour: 9, colors: [[95, 227, 161], [200, 230, 74]] },
+  { hour: 12, colors: [[255, 183, 3], [255, 233, 92]] },
+  { hour: 15, colors: [[255, 140, 66], [255, 200, 87]] },
+  { hour: 17, colors: [[255, 94, 125], [255, 159, 104]] },
+  { hour: 19, colors: [[139, 124, 255], [240, 138, 208]] },
+  { hour: 21, colors: [[111, 140, 255], [167, 139, 250]] },
+  { hour: 24, colors: [[111, 140, 255], [167, 139, 250]] },
 ]);
-
-/** @param {Rgb} a @param {Rgb} b @param {number} t */
-const mix = (a, b, t) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(', ')})`;
 
 /** Cores do timer para a hora local. @param {Date} date */
 export function dayColors(date) {
-  const hour = date.getHours() + date.getMinutes() / 60;
-  const next = DAY_COLORS.findIndex((c) => c.hour > hour);
-  const a = DAY_COLORS[next - 1];
-  const b = DAY_COLORS[next];
-  const t = (hour - a.hour) / (b.hour - a.hour);
-  return { from: mix(a.from, b.from, t), to: mix(a.to, b.to, t) };
+  const [from, to] = colorsAt(DAY_COLORS, date);
+  return { from: css(from), to: css(to) };
 }
 
 /** Parte do arco ainda acesa (0 a 1). @param {number} leftMs @param {number} totalMs */

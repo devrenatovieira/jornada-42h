@@ -654,6 +654,41 @@ a {
   margin-top: 20px;
 }
 
+/* Escolha do modo (Display ou PC) */
+.choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 16px;
+}
+.choice {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 6px;
+  padding: 20px 14px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface-2);
+  color: var(--text);
+  text-align: center;
+  cursor: pointer;
+}
+.choice:hover,
+.choice:focus-visible {
+  border-color: var(--primary);
+}
+.choice .icon {
+  color: var(--primary);
+}
+.choice strong {
+  font-size: 17px;
+}
+.choice span {
+  font-size: 13px;
+  color: var(--muted);
+}
+
 /* Toast */
 .toast-region {
   position: fixed;
@@ -689,12 +724,111 @@ a {
   }
 }
 
+/* ---------- Céu: fundo do Início, do modo PC e do painel (cores definidas em src/ui/sky.js) ---------- */
+@property --sky-top {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #046242;
+}
+@property --sky-middle {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #04402c;
+}
+@property --sky-base {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #021d16;
+}
+@property --sky-glow {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #ffe08a;
+}
+/* Camada fixa em vez de background-attachment: fixed, que o iOS não suporta bem. */
+.sky {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(90% 80% at 90% 0%, color-mix(in srgb, var(--sky-glow) 8%, transparent), transparent 60%),
+    linear-gradient(160deg, var(--sky-top) 0%, var(--sky-middle) 55%, var(--sky-base) 100%);
+  transition: --sky-top 4s, --sky-middle 4s, --sky-base 4s, --sky-glow 4s;
+}
+body.is-home .sky,
+body.is-display .sky {
+  display: block;
+}
+/* Duas camadas de gotas; só transform é animado, para rodar o dia todo sem pesar. */
+.sky__rain {
+  position: absolute;
+  inset: -25%;
+  visibility: hidden;
+  opacity: 0;
+  background: url('../assets/rain.svg');
+  transform: rotate(9deg);
+  transition: opacity 3s, visibility 3s;
+}
+.sky__rain--far {
+  background-size: 150px 150px;
+}
+[data-weather='rain'] .sky__rain,
+[data-weather='storm'] .sky__rain {
+  visibility: visible;
+  opacity: 0.6;
+  animation: rain 0.75s linear infinite;
+}
+[data-weather='rain'] .sky__rain--far,
+[data-weather='storm'] .sky__rain--far {
+  opacity: 0.35;
+  animation: rain-far 0.8s linear infinite;
+}
+@keyframes rain {
+  from {
+    transform: rotate(9deg) translateY(0);
+  }
+  to {
+    transform: rotate(9deg) translateY(240px);
+  }
+}
+@keyframes rain-far {
+  from {
+    transform: rotate(9deg) translateY(0);
+  }
+  to {
+    transform: rotate(9deg) translateY(150px);
+  }
+}
+/* Clarão suave e raro, sem piscar rápido. */
+.sky__flash {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(70% 60% at 70% 0%, #dfe6ff, transparent);
+}
+[data-weather='storm'] .sky__flash {
+  animation: flash 17s ease-out infinite;
+}
+@keyframes flash {
+  0%,
+  90%,
+  100% {
+    opacity: 0;
+  }
+  92% {
+    opacity: 0.2;
+  }
+}
+
 /* ---------- Painel (display compartilhado, tela cheia) ---------- */
 /* Escala única baseada no menor lado da tela: o mesmo layout serve TV 1080p, 4K e monitores. */
 body.is-display {
   --u: min(1vw, 1.78vh);
   overflow: hidden;
-  background: #03200f;
+  background: var(--sky-base);
 }
 body.is-display .app {
   display: block;
@@ -711,7 +845,7 @@ body.is-display .view {
 .home {
   --d-lime: #c8e64a;
   --d-text: #f2f8f4;
-  --d-muted: #a9c7b6;
+  --d-muted: #e0eae6;
   --d-panel: rgba(255, 255, 255, 0.06);
   --d-line: rgba(255, 255, 255, 0.12);
 }
@@ -722,9 +856,6 @@ body.is-display .view {
   height: 100dvh;
   padding: calc(var(--u) * 2) calc(var(--u) * 2.6) calc(var(--u) * 1.6);
   color: var(--d-text);
-  background:
-    radial-gradient(120% 90% at 85% 0%, rgba(200, 230, 74, 0.12), transparent 55%),
-    linear-gradient(160deg, #005b35 0%, #033d23 55%, #021c0f 100%);
   user-select: none;
   -webkit-user-select: none;
   touch-action: manipulation;
@@ -795,6 +926,15 @@ body.is-display .view {
   margin-top: calc(var(--u) * 0.5);
   font-size: calc(var(--u) * 1.35);
   color: var(--d-muted);
+}
+.display__weather {
+  margin-top: calc(var(--u) * 0.4);
+  font-size: calc(var(--u) * 1.2);
+  font-weight: 600;
+  color: var(--d-text);
+}
+.display__weather:empty {
+  display: none;
 }
 .display__fs {
   justify-self: end;
@@ -1247,17 +1387,7 @@ body.is-display .view {
 
 /* ---------- Início (mesmo visual do painel, com menu e uso pessoal) ---------- */
 body.is-home {
-  background: #033d23;
-}
-/* Camada fixa em vez de background-attachment: fixed, que o iOS não suporta bem. */
-body.is-home::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background:
-    radial-gradient(90% 80% at 90% 0%, rgba(200, 230, 74, 0.12), transparent 55%),
-    linear-gradient(160deg, #005b35 0%, #033d23 55%, #021c0f 100%);
+  background: var(--sky-base);
 }
 body.is-home .sidebar {
   background: rgba(0, 20, 10, 0.28);
@@ -1310,6 +1440,9 @@ body.is-home .view {
 }
 .home__header .display__date {
   white-space: nowrap;
+  font-size: 14px;
+}
+.home__header .display__weather {
   font-size: 14px;
 }
 .home__main {
@@ -1535,6 +1668,31 @@ body.is-home .view {
   grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
 }
 
+/* Modo PC: saída em destaque; ao lado, o limite e os últimos horários */
+.home--pc .home__main {
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+}
+.home--pc .home__side {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.home--pc .home__recent {
+  align-content: start;
+}
+.home--pc .recent {
+  grid-template-columns: minmax(0, 1fr);
+}
+body.is-home .home.home--pc .ring {
+  --ring-size: clamp(240px, 60vh - 155px, 620px);
+}
+/* Flex: o botão oculto não deixa um vão embaixo da saída. */
+.home--pc .home__center {
+  display: flex;
+  flex-direction: column;
+}
+.home--pc .display__result {
+  flex: 1;
+}
+
 /* Notebook estreito e tablet */
 @media (max-width: 1180px) {
   .home__main {
@@ -1545,6 +1703,11 @@ body.is-home .view {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-template-rows: auto;
   }
+  .home--pc .home__side {
+    grid-column: auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
 }
 @media (max-width: 1000px) {
   .home__main,
@@ -1553,6 +1716,10 @@ body.is-home .view {
   }
   .home .display__result {
     padding: 28px 16px;
+  }
+  .home--pc .home__main,
+  .home--pc .home__side {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1630,7 +1797,7 @@ body.is-home .view {
 
 @media (max-width: 720px) {
   body.is-home .sidebar {
-    background: #03301b;
+    background: var(--sky-base);
   }
   body.is-home .view {
     padding: 16px 16px calc(92px + env(safe-area-inset-bottom));
@@ -1667,7 +1834,8 @@ body.is-home .view {
   .home .display__result-time {
     font-size: clamp(64px, 20vw, 96px);
   }
-  .home .ring {
+  .home .ring,
+  body.is-home .home.home--pc .ring {
     --ring-size: 300px;
   }
 }
@@ -1684,7 +1852,7 @@ body.is-home .view {
   :fullscreen body.is-home .ring {
     --ring-size: 37vh;
   }
-  :fullscreen body.is-home .home__recent {
+  :fullscreen body.is-home .home:not(.home--pc) .home__recent {
     display: none;
   }
   :fullscreen body.is-home .home__center {

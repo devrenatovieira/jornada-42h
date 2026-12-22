@@ -1,5 +1,6 @@
 /** Partes visuais compartilhadas pelo Início e pelo painel: vídeo da marca, relógio, aviso de entrada e logos. */
 import { icon } from './dom.js';
+import { weatherLabel } from './sky.js';
 
 /** Os primeiros quadros do vídeo do Zire são um flash branco: o loop recomeça depois dele. */
 const VIDEO_START = 0.4;
@@ -29,6 +30,7 @@ export const clock = (testId) => `
   <div class="display__clock" aria-label="Hora atual">
     <time class="display__time" data-testid="${testId}"></time>
     <span class="display__date"></span>
+    <span class="display__weather" data-testid="weather" title="Observação dos aeroportos de Manaus (METAR)"></span>
   </div>`;
 
 /** @param {HTMLElement} root @param {Date} now */
@@ -38,6 +40,7 @@ export function updateClock(root, now) {
   time.dataset.seconds = pad(now.getSeconds());
   const date = dateFormat.format(now);
   /** @type {HTMLElement} */ (root.querySelector('.display__date')).textContent = date.charAt(0).toUpperCase() + date.slice(1);
+  /** @type {HTMLElement} */ (root.querySelector('.display__weather')).textContent = weatherLabel();
 }
 
 /**

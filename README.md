@@ -36,6 +36,18 @@ Abra **https://jornada-42h.vercel.app/painel** no display (redireciona para `#/p
 - Logos Transire e Amazonas Inovare (`assets/brand/`) e assinatura do Time de Desenvolvimento de Novos Projetos.
 - Nada é salvo no histórico (aparelho coletivo). Um horário digitado à mão volta para a hora atual 1 minuto depois da última edição.
 
+## Modo PC
+
+Em **Modo painel** o app pergunta: **Display** (tela compartilhada, acima) ou **PC** (`#/pc`). O modo PC é o Início enxuto para deixar aberto no computador: só a sua saída com o timer, o limite de entrada e os últimos horários. A chegada vem do Início, de **Cheguei agora** ou de um toque nos últimos horários.
+
+## Fundo conforme a hora e o tempo
+
+No Início, no modo PC e no painel, as cores do fundo mudam aos poucos ao longo do dia. Se estiver nublado ou chovendo em **Manaus**, o tema muda junto (com chuva animada e, em trovoada, clarões suaves).
+
+- `GET /api/weather` lê o METAR dos aeroportos SBEG e SBMN em aviationweather.gov (gratuito, sem chave): é observação real, normalmente de hora em hora, com boletins extras quando o tempo muda. O app consulta a cada 3 minutos.
+- Chuva em um bairro que não alcance os aeroportos pode não aparecer. Sem internet ou sem dados, fica só a cor da hora.
+- No servidor local (`npm start`) não há tempo, só as cores da hora.
+
 ## Lembretes de saída (notificações)
 
 No **Início**, toque em **Avisar na saída** e permita as notificações. A cada consulta, o app agenda avisos **10, 5, 2 e 1 minuto antes** e **na hora** da saída, que chegam **mesmo com o site fechado**.

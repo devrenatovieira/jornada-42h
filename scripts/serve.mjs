@@ -23,6 +23,8 @@ const BLOCKED = ['/node_modules', '/.git', '/tests', '/scripts', '/test-results'
 createServer(async (req, res) => {
   try {
     const pathname = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname);
+    // Sem funções no servidor local: o app fica sem o tempo, como quando a API está fora.
+    if (pathname === '/api/weather') return void res.writeHead(204).end();
     if (BLOCKED.some((p) => pathname.startsWith(p))) throw Object.assign(new Error('blocked'), { code: 'ENOENT' });
     let file = normalize(join(ROOT, pathname));
     if (!file.startsWith(ROOT)) throw Object.assign(new Error('traversal'), { code: 'ENOENT' });
