@@ -6,7 +6,7 @@
  * Ao alterar qualquer arquivo da aplicação, incremente CACHE_VERSION.
  * O teste tests/unit/precache.test.js garante que todo arquivo da aplicação esteja nesta lista.
  */
-const CACHE_VERSION = 'v2.16.0';
+const CACHE_VERSION = 'v2.17.0';
 const CACHE_NAME = `jornada42h-${CACHE_VERSION}`;
 
 const PRECACHE_URLS = [
@@ -59,6 +59,7 @@ const PRECACHE_URLS = [
   './src/services/theme.js',
   './src/services/reminders.js',
   './src/services/weather.js',
+  './src/services/widget.js',
   './src/ui/background-picker.js',
   './src/ui/dialog.js',
   './src/ui/display-parts.js',
@@ -101,6 +102,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return; // nunca intercepta/armazena terceiros
   if (url.pathname.startsWith('/api/')) return; // API sempre na rede
+  if (url.pathname.startsWith('/downloads/')) return; // APK: sempre o mais novo, nunca o do cache
   // Vídeo usa requisições parciais (Range): deixa o navegador buscar direto da rede.
   if (request.headers.has('range')) return;
 

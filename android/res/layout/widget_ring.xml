@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_background" android:padding="8dp">
+    <ImageView android:id="@+id/ring" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:scaleType="fitCenter" android:visibility="gone" />
+    <LinearLayout android:id="@+id/count" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical" android:visibility="gone">
+        <TextView android:id="@+id/label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:textColor="@color/muted" android:textSize="11dp"  />
+        <Chronometer android:id="@+id/chrono" android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFeatureSettings="tnum" android:includeFontPadding="false" android:maxLines="1" android:textColor="@color/text" android:textSize="24dp" android:textStyle="bold" />
+        <TextView android:id="@+id/exit" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:textColor="@color/lime" android:textSize="12dp" android:textStyle="bold" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/idle" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginBottom="12dp" android:gravity="center" android:text="@string/ask_arrival" android:textColor="@color/text" android:textSize="15sp" android:textStyle="bold" />
+        <TextView android:id="@+id/arrived" android:layout_width="wrap_content" android:layout_height="48dp" android:background="@drawable/button" android:gravity="center" android:paddingLeft="16dp" android:paddingRight="16dp" android:text="@string/arrived_now" android:textColor="#0F2C12" android:textSize="15sp" android:textStyle="bold" />
+        <TextView android:id="@+id/hint" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/tap_to_open" android:textColor="@color/lime" android:textSize="13sp" android:textStyle="bold" android:visibility="gone" />
+    </LinearLayout>
+</FrameLayout>

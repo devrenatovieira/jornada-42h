@@ -16,6 +16,7 @@ import { countdownRing, updateCountdownRing } from '../ui/countdown-ring.js';
 import { skyWindow, updateSkyWindow } from '../ui/sky-window.js';
 import { bindFullscreen, fullscreenButton, keepFullscreen } from '../ui/fullscreen.js';
 import { toast, errorMessage } from '../ui/toast.js';
+import { androidApp, syncWidget } from '../services/widget.js';
 import { reminderStatus, enableReminders, disableReminders, isIOS, isStandalone, scheduleExitReminders } from '../services/reminders.js';
 
 /** Tempo sem alterações até a consulta ir para o histórico. */
@@ -229,7 +230,9 @@ export async function renderDashboard(container, mode = 'home') {
       off: 'Receba uma notificação 10, 5, 2 e 1 minuto antes e na hora de bater o ponto de saída, mesmo com o site fechado.',
       denied: 'As notificações estão bloqueadas neste navegador. Libere nas configurações do site para receber os avisos.',
       'ios-install': 'No iPhone, toque em Compartilhar → <strong>Adicionar à Tela de Início</strong> e abra o app por lá para receber os avisos.',
-      unsupported: 'Este navegador não permite notificações de lembrete.',
+      unsupported: androidApp()
+        ? 'Os avisos funcionam pelo site no navegador (Chrome). Aqui no app, acompanhe pelo widget.'
+        : 'Este navegador não permite notificações de lembrete.',
     }[status];
     const action =
       status === 'on'
@@ -266,6 +269,7 @@ export async function renderDashboard(container, mode = 'home') {
       try {
         await saveQuery(entry);
         renderRecent(await listHistory(5));
+        void syncWidget();
         void remind(entry);
       } catch (error) {
         lastSaved = null;

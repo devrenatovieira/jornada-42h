@@ -16,9 +16,10 @@ const TYPES = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.ico': 'image/x-icon',
+  '.apk': 'application/vnd.android.package-archive',
   '.webmanifest': 'application/manifest+json',
 };
-const BLOCKED = ['/node_modules', '/.git', '/tests', '/scripts', '/test-results', '/playwright-report'];
+const BLOCKED = ['/node_modules', '/.git', '/tests', '/scripts', '/android', '/test-results', '/playwright-report'];
 
 createServer(async (req, res) => {
   try {

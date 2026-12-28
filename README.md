@@ -51,6 +51,16 @@ Em **Modo painel** (no celular, **Modo** na barra de baixo) escolha **Celular** 
 
 O **Início** e as demais páginas também se adaptam: o teclado fecha sozinho com o horário completo, barra inferior em pé, menu lateral compacto deitado e alvos de toque de pelo menos 44 px.
 
+## App Android com widget
+
+APK em **https://jornada-42h.vercel.app/downloads/zire-timer.apk** (também em **Configurações → Widget para Android**, só no Android 8 ou mais novo). O app abre este mesmo site, então as mudanças do site chegam sem reinstalar; só o widget e a ponte exigem APK novo.
+
+- **Widget** redimensionável: contador regressivo ao vivo com o círculo e a hora da saída; em uma linha de altura vira uma faixa. Sem chegada hoje, mostra **Cheguei agora** (06:55–08:30 no padrão). No fim, "Turno finalizado"; no dia seguinte, recomeça.
+- **Sincronia** (`src/services/widget.js` ↔ `window.ZireAndroid`): a chegada informada no Início vai para o widget e a marcada no widget entra no Início ao abrir o app. Janela de entrada e minutos do relógio do ponto também valem no widget.
+- O histórico do app é separado do histórico do navegador. Lembretes por notificação só funcionam no navegador.
+- **Gerar:** `android/build.sh` (sem Gradle; JDK 17+ e SDK com `platforms;android-35` e `build-tools;35.0.0`). Testa as regras em Java, compila e assina em `downloads/zire-timer.apk`. A cada versão, aumente `VERSION_CODE` e `VERSION_NAME`. Para testar contra o servidor local: `android/build.sh --debug http://localhost:4173/ /tmp/teste.apk` e `adb reverse tcp:4173 tcp:4173`.
+- **Chave de assinatura:** `~/.android/zire-timer.jks` e `zire-timer.pass`, fora do git. Sem ela não dá para atualizar o app de quem já instalou: mantenha um backup seguro.
+
 ## Fundo conforme a hora e o tempo
 
 No Início, no modo PC e no painel, as cores do fundo mudam aos poucos ao longo do dia. No horizonte, uma ilustração própria de Manaus: Teatro Amazonas, ponte Rio Negro, fábrica da Transire e o boto saltando no rio (`assets/manaus.svg`, `manaus-luzes.svg`, `boto.svg`); à noite as luzes acendem. Se estiver nublado ou chovendo em **Manaus**, o tema muda junto (com chuva animada e, em trovoada, clarões suaves).

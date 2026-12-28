@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Zire Timer</string>
+    <string name="widget_name">Contador da saída</string>
+    <string name="widget_description">Quanto falta para o fim do turno e a hora da saída.</string>
+    <string name="remaining">Faltam</string>
+    <string name="done">Turno finalizado</string>
+    <string name="exit">Saída %1$s</string>
+    <string name="ask_arrival">Que horas você chegou?</string>
+    <string name="arrived_now">Cheguei agora</string>
+    <string name="tap_to_open">Toque para informar</string>
+    <string name="save_failed">Não foi possível salvar o arquivo.</string>
+    <string name="offline_page"><![CDATA[<meta name="viewport" content="width=device-width"><body style="margin:0;height:100vh;display:grid;place-content:center;justify-items:center;gap:16px;padding:24px;box-sizing:border-box;text-align:center;font:17px sans-serif;background:#021d16;color:#f2f8f4"><b>Sem internet</b><span>Conecte-se para a primeira abertura. Depois o Zire Timer funciona offline.</span><a href="%1$s" style="padding:14px 24px;border-radius:14px;background:#c8e64a;color:#0f2c12;font-weight:700;text-decoration:none">Tentar de novo</a>]]></string>
+</resources>

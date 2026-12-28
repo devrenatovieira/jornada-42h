@@ -9,10 +9,28 @@ import { LIVE_BACKGROUND } from '../core/backgrounds.js';
 import { applyBackground } from '../services/background.js';
 import { scheduleExitReminders } from '../services/reminders.js';
 import { applyTheme, clearThemeCache } from '../services/theme.js';
+import { APK_URL, androidApp, canGetAndroidApp, syncWidget } from '../services/widget.js';
 import { icon, escapeHtml } from '../ui/dom.js';
 import { mountBackgroundPicker } from '../ui/background-picker.js';
 import { confirmDialog } from '../ui/dialog.js';
 import { toast, errorMessage } from '../ui/toast.js';
+
+/** Só no Android: baixar o app ou, já dentro dele, colocar o widget na tela inicial. */
+function widgetCard() {
+  if (androidApp()) {
+    return `<section class="card" data-testid="widget-card">
+      <h2>Widget na tela inicial</h2>
+      <p class="muted">Mostra quanto falta para a saída sem abrir o app. A chegada informada no Início aparece lá, e o botão “Cheguei agora” do widget aparece aqui.</p>
+      <div class="actions"><button type="button" class="btn btn--primary" data-add-widget>${icon('plus', 16)} Adicionar widget</button></div>
+    </section>`;
+  }
+  if (!canGetAndroidApp()) return '';
+  return `<section class="card" data-testid="widget-card">
+      <h2>Widget para Android</h2>
+      <p class="muted">Instale o app para ter o contador da saída na tela inicial do celular. O Android vai pedir para permitir a instalação de fora da Play Store. O app começa sem o histórico deste navegador.</p>
+      <div class="actions"><a class="btn btn--primary" href="${APK_URL}" download>${icon('download', 16)} Baixar app (APK)</a></div>
+    </section>`;
+}
 
 /** @type {import('../router.js').Route['render']} */
 export async function renderSettings(container) {
@@ -82,6 +100,8 @@ export async function renderSettings(container) {
       <div class="backdrop-picker" data-testid="background-picker"></div>
     </section>
 
+    ${widgetCard()}
+
     <section class="card">
       <h2>Dados</h2>
       <p class="muted">Exporte uma cópia em JSON antes de limpar o navegador ou trocar de aparelho.</p>
@@ -112,6 +132,7 @@ export async function renderSettings(container) {
       /** @type {HTMLInputElement} */ (windowForm.elements.namedItem('minimumEntry')).value = saved.minimumEntry;
       /** @type {HTMLInputElement} */ (windowForm.elements.namedItem('maximumEntry')).value = saved.maximumEntry;
       toast(`Entrada de ${saved.minimumEntry} a ${saved.maximumEntry} (${generateScheduleTable(saved).length} horários).`);
+      await syncWidget();
     } catch (error) {
       toast(errorMessage(error), 'error');
     }
@@ -142,6 +163,7 @@ export async function renderSettings(container) {
     try {
       const minutes = await saveClockOffset(offsetInput.valueAsNumber);
       toast(minutes ? `Relógio do ponto adiantado em ${minutes} min.` : 'Relógio do ponto igual ao deste aparelho.');
+      await syncWidget();
       // Avisos de hoje já agendados mudam para a nova hora.
       const [last] = await listHistory(1);
       if (last?.date === toISODate(new Date())) await scheduleExitReminders(last.entry);
@@ -162,9 +184,15 @@ export async function renderSettings(container) {
     }),
   );
 
+  container.querySelector('[data-add-widget]')?.addEventListener('click', () => {
+    if (!androidApp()?.addWidget()) toast('Segure o dedo na tela inicial, toque em Widgets e escolha Zire Timer.', 'info');
+  });
+
   container.querySelector('[data-export]')?.addEventListener('click', async () => {
     try {
       const backup = buildBackup(await readAllStores());
+      const app = androidApp();
+      if (app) return app.saveJson(backupFileName(), JSON.stringify(backup, null, 2));
       downloadJson(backup, backupFileName());
       toast(`Dados exportados (${backup.data.history.length} consultas).`);
     } catch (error) {
@@ -184,6 +212,7 @@ export async function renderSettings(container) {
       clearThemeCache();
       applyTheme('system');
       await applyBackground(LIVE_BACKGROUND);
+      await syncWidget();
       toast('Todos os dados foram apagados.');
       await renderSettings(container);
     } catch (error) {

@@ -6,3 +6,4 @@ playwright-report
 playwright.config.js
 .e2e-profile
 .git
+android

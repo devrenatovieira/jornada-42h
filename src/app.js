@@ -4,6 +4,7 @@ import { getBackground, getTheme } from './database/settingsRepository.js';
 import { createRouter } from './router.js';
 import { applyBackground } from './services/background.js';
 import { applyTheme, updateBarColor } from './services/theme.js';
+import { importArrival, startWidgetSync } from './services/widget.js';
 import { icon, escapeHtml } from './ui/dom.js';
 import { renderDashboard } from './pages/dashboard.js';
 import { renderTable } from './pages/table.js';
@@ -103,7 +104,10 @@ async function main() {
       });
     },
   });
+  // Horário marcado no widget do Android entra antes da primeira tela.
+  await importArrival().catch((error) => console.warn('Chegada do widget não importada:', error));
   await router.start();
+  startWidgetSync(() => void router.start());
   document.body.dataset.ready = 'true';
 }
 

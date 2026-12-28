@@ -89,7 +89,7 @@ test('início no celular: saída na primeira tela, toque de 44px, teclado fecha 
       const nav = await page.locator('.sidebar').boundingBox();
       expect(await roomBelow(page.getByTestId('result-exit')), label).toBeGreaterThanOrEqual(nav?.height ?? 0);
       const small = await page.locator('.app :is(a, button, input):visible').evaluateAll((els) =>
-        els.filter((el) => el.getBoundingClientRect().height < 43.5 || el.getBoundingClientRect().width < 43.5).map((el) => el.className),
+        els.filter((el) => el.isConnected && (el.getBoundingClientRect().height < 43.5 || el.getBoundingClientRect().width < 43.5)).map((el) => el.className),
       );
       expect(small, label).toEqual([]);
       await page.context().close();

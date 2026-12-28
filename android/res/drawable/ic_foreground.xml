@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- assets/icons/icon.svg sem o texto, dentro da área segura do ícone adaptativo. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="512" android:viewportHeight="512">
+    <group android:pivotX="256" android:pivotY="256" android:scaleX="0.82" android:scaleY="0.82">
+        <path android:pathData="M106,256a150,150 0,1 0,300 0a150,150 0,1 0,-300 0" android:strokeAlpha="0.25" android:strokeColor="#E9F5C9" android:strokeWidth="28" />
+        <path android:pathData="M256,106a150,150 0,0 1,141 99" android:strokeColor="#C8E64A" android:strokeLineCap="round" android:strokeWidth="28" />
+        <path android:pathData="M256,168v92l58,34" android:strokeColor="#FFFFFF" android:strokeLineCap="round" android:strokeLineJoin="round" android:strokeWidth="30" />
+    </group>
+</vector>

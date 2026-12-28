@@ -1,6 +1,7 @@
 /** Histórico de consultas: data, entrada e saída prevista, com exclusão. */
 import { formatDateBR } from '../core/calculations.js';
 import { listHistory, deleteQuery } from '../database/historyRepository.js';
+import { syncWidget } from '../services/widget.js';
 import { icon, formatClock } from '../ui/dom.js';
 import { toast, errorMessage } from '../ui/toast.js';
 
@@ -41,6 +42,7 @@ export async function renderHistory(container) {
       await deleteQuery(/** @type {string} */ (row.getAttribute('data-id')));
       toast('Consulta excluída.');
       await load();
+      await syncWidget();
     } catch (error) {
       toast(errorMessage(error), 'error');
     }
