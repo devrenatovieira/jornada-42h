@@ -53,6 +53,9 @@ body {
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
   font-variant-numeric: tabular-nums;
+  /* iPhone deitado: sem aumentar o texto por conta própria. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 h1,
 h2,
@@ -497,6 +500,7 @@ a {
 }
 .search input {
   padding-left: 42px;
+  text-overflow: ellipsis;
 }
 .search input:focus,
 .inline-form input:focus {
@@ -778,6 +782,9 @@ a {
   background: var(--surface);
   color: var(--text);
 }
+.dialog:has(.choices) {
+  width: min(600px, calc(100vw - 32px));
+}
 .dialog::backdrop {
   background: rgba(5, 25, 15, 0.5);
 }
@@ -798,7 +805,7 @@ a {
 /* Escolha do modo (Display ou PC) */
 .choices {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   margin-top: 16px;
 }
@@ -1648,14 +1655,33 @@ body.is-display .view {
 }
 @media (max-width: 720px) {
   body.is-display {
-    --u: 2.3vw;
+    --u: 2.6vw;
+  }
+  .display {
+    grid-template-columns: minmax(0, 1fr);
+    padding: calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
   }
   .display__header {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
-  .display__clock {
+  .display__now-sky {
     grid-column: 1 / -1;
     grid-row: 2;
+    justify-content: center;
+  }
+  .display .display__fs {
+    width: 44px;
+    height: 44px;
+  }
+  .display .keypad__key {
+    min-height: 52px;
+  }
+  .display :is(.display__brand span, .display__date, .display__weather, .display__msg, .display__result-detail, .display__notice p, .display__signature) {
+    font-size: 13px;
+  }
+  /* O QR code serve para abrir no celular: aqui já é um. */
+  .display__qr {
+    display: none;
   }
   .display__side {
     grid-template-columns: minmax(0, 1fr);
@@ -1711,6 +1737,10 @@ body.is-home .view {
 }
 .home__header p {
   color: var(--muted);
+}
+.home__header .home__welcome {
+  font-size: inherit;
+  color: inherit;
 }
 .home__header .display__clock {
   justify-items: end;
@@ -2305,16 +2335,21 @@ body.is-home .home.home--pc .ring {
   .brand {
     display: none;
   }
+  /* Colunas pelo tamanho do rótulo: os 5 itens cabem a partir de 320px. */
   .nav {
-    grid-template-columns: repeat(4, 1fr);
+    display: flex;
+    gap: 2px;
   }
-  .nav__link--desktop {
+  .nav__rest {
     display: none;
   }
   .nav__link {
+    flex: 1 1 auto;
     flex-direction: column;
+    justify-content: center;
     gap: 2px;
-    padding: 6px 4px;
+    min-height: 52px;
+    padding: 6px 3px;
     font-size: 11.5px;
   }
   .view {
@@ -2460,6 +2495,627 @@ body.is-home .home.home--pc .ring {
 :fullscreen body.is-home .view {
   max-width: none;
   padding-bottom: 24px;
+}
+
+/* ---------- Toque: alvos de pelo menos 44px e campos de 16px (menos que isso, o iPhone dá zoom ao focar) ---------- */
+@media (hover: none) and (pointer: coarse) {
+  .btn,
+  .btn--on-dark,
+  .chip,
+  .link {
+    min-height: 44px;
+  }
+  .stepper,
+  .icon-btn {
+    width: 48px;
+    height: 48px;
+  }
+  .search input,
+  .inline-form input,
+  .field input {
+    font-size: 16px;
+  }
+  .segmented label {
+    min-height: 44px;
+  }
+  .btn,
+  .chip,
+  .stepper,
+  .icon-btn,
+  .recent__item,
+  .nav__link {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  :is(.btn, .chip, .stepper, .icon-btn, .recent__item, .choice):active {
+    transform: scale(0.96);
+  }
+}
+
+/* ---------- Início e modo celular em telas pequenas ---------- */
+@media (max-width: 720px) and (orientation: portrait) {
+  .dialog:has(.choices) {
+    margin-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+  .choices {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .choice {
+    grid-template-columns: auto minmax(0, 1fr);
+    justify-items: start;
+    column-gap: 16px;
+    row-gap: 0;
+    padding: 14px 16px;
+    text-align: left;
+  }
+  .choice .icon {
+    grid-row: span 2;
+    align-self: center;
+  }
+  .dialog:has(.choices) .btn {
+    flex: 1;
+  }
+}
+@media (max-width: 720px) {
+  /* Cabeçalho em uma linha: saudação à esquerda, relógio à direita. */
+  .home .home__header {
+    flex-wrap: nowrap;
+    gap: 10px;
+  }
+  .home__header .display__brand {
+    flex: 1 1 0;
+    min-width: 0;
+    gap: 10px;
+  }
+  .home__header .display__logo {
+    flex-shrink: 0;
+    width: 48px;
+    height: 44px;
+  }
+  .home__header h1 {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 17px;
+    overflow-wrap: anywhere;
+  }
+  .home__header .display__brand p {
+    display: none;
+  }
+  .home__header .display__clock {
+    flex: none;
+    justify-items: end;
+    text-align: right;
+  }
+  .home__header .display__time {
+    font-size: 30px;
+  }
+  .home__header .display__date,
+  .home__header .display__weather {
+    max-width: 112px;
+    font-size: 12px;
+    line-height: 1.25;
+    white-space: normal;
+    text-wrap: balance;
+  }
+  .home__welcome {
+    display: none;
+  }
+  .home .link {
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .home__header .display__fs {
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+  }
+
+  .home__main,
+  .home__center,
+  .home__side {
+    gap: 14px;
+  }
+  .home__panel,
+  .home .display__notice {
+    padding: 16px;
+    border-radius: 20px;
+  }
+  .home .summary {
+    padding: 4px 16px;
+    border-radius: 20px;
+  }
+  .home__entry,
+  .home .entry-picker {
+    gap: 12px;
+  }
+  .home .entry-picker__label {
+    font-size: 17px;
+  }
+  .home .entry-picker__control {
+    width: 100%;
+    max-width: 340px;
+    gap: 8px;
+  }
+  .home .stepper {
+    flex-shrink: 0;
+    width: 52px;
+    height: 60px;
+  }
+  .home .entry-picker__input {
+    flex: 1;
+    width: 0;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 2px 4px;
+    font-size: clamp(40px, 13vw, 54px);
+  }
+  .home .entry-picker__chips {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(54px, 1fr));
+    width: 100%;
+    max-width: 340px;
+  }
+  .home .chip {
+    padding: 0 4px;
+  }
+  .home .entry-picker__msg:empty {
+    display: none;
+  }
+
+  .home .display__result {
+    position: relative;
+    gap: 10px;
+    padding: 18px 14px;
+    border-radius: 24px;
+  }
+  .home__exit {
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+  .home .display__result-label {
+    font-size: 13px;
+  }
+  .home .display__result-time {
+    font-size: clamp(56px, 19vw, 84px);
+  }
+  .home .display__result-detail {
+    font-size: 13px;
+    text-wrap: balance;
+  }
+  /* Copiar vira um botão de canto: o rótulo continua lido pelo leitor de tela. */
+  .home [data-copy] {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+    gap: 0;
+    font-size: 0;
+  }
+  .home .ring {
+    --ring-size: min(74vw, 300px);
+  }
+  .home__window {
+    width: 128px;
+  }
+  .home .display__result.is-empty {
+    font-size: 16px;
+  }
+  .home .recent {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .home .display__logos {
+    max-width: 100%;
+    gap: 16px;
+    padding: 8px 16px;
+    border-radius: 14px;
+  }
+  .home .display__logos img {
+    min-width: 0;
+    height: 24px;
+    object-fit: contain;
+  }
+}
+
+@media (max-width: 380px) {
+  .home__header .display__logo {
+    display: none;
+  }
+}
+
+/* Modo celular: a primeira tela tem a saída e a chegada, na altura exata do aparelho; o resto vem ao rolar. */
+body.is-phone .app {
+  display: block;
+}
+body.is-phone .sidebar,
+body.is-phone .skip-link {
+  display: none;
+}
+body.is-home.is-phone .view {
+  max-width: 520px;
+  padding: calc(10px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom))
+    calc(14px + env(safe-area-inset-left));
+}
+body.is-phone .toast-region {
+  bottom: calc(16px + env(safe-area-inset-bottom));
+}
+@media (max-width: 720px) {
+  body.is-phone .sky__city,
+  body.is-phone .sky__boto {
+    bottom: 0;
+  }
+}
+.home--phone,
+.home--phone .home__main {
+  gap: 12px;
+  min-height: 0;
+}
+.home--phone .home__header {
+  gap: 10px;
+}
+.home--phone :is(.display__logo, .home__header p, .home__welcome) {
+  display: none;
+}
+.home--phone .home__header h1 {
+  font-size: 18px;
+}
+.home__back {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--d-line);
+  border-radius: 14px;
+  background: var(--d-panel);
+  color: var(--d-text);
+}
+.home--phone .home__main,
+.home--phone .home__side {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: none;
+  gap: 12px;
+}
+.home--phone .home__center {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  /* svh: a altura com a barra do navegador visível, para nada ficar escondido atrás dela. */
+  min-height: calc(100svh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+/* O resultado ocupa o que sobra, e o círculo se mede por ele (cqh/cqw): cabe em qualquer altura de tela. */
+.home--phone .display__result {
+  flex: 1;
+  min-height: 262px;
+  container-type: size;
+}
+.home--phone .display__result.is-empty {
+  min-height: 170px;
+}
+body.is-home .home--phone .ring {
+  --ring-size: clamp(140px, min(100cqh - 150px, 100cqw), 400px);
+}
+.home--phone .home__window {
+  width: clamp(72px, min(100cqh - 76px, 60cqw), 260px);
+}
+body.is-phone .sky__city:not(.sky__city--lights) {
+  opacity: 0.13;
+}
+/* Telas muito baixas: a data já está na barra do aparelho. */
+@media (orientation: portrait) and (max-height: 600px) {
+  .home--phone .home__header .display__date {
+    display: none;
+  }
+}
+@media (orientation: portrait) and (max-height: 700px) {
+  .home--phone .display__result {
+    padding: 12px;
+  }
+  .home--phone .display__result-detail,
+  .home--phone .ring__center span {
+    display: none;
+  }
+  body.is-home .home--phone .ring {
+    --ring-size: clamp(140px, min(100cqh - 104px, 100cqw), 400px);
+  }
+}
+.home__install[hidden] {
+  display: none;
+}
+
+/* ---------- Celular deitado: menu vira uma coluna de ícones; chegada e saída ficam lado a lado ---------- */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 560px) {
+  .app {
+    grid-template-columns: calc(80px + env(safe-area-inset-left)) minmax(0, 1fr);
+  }
+  .sidebar {
+    position: sticky;
+    inset: 0 auto auto 0;
+    height: 100dvh;
+    padding: 8px 3px 8px calc(3px + env(safe-area-inset-left));
+    overflow-y: auto;
+  }
+  body.is-home .sidebar {
+    background: rgba(0, 20, 10, 0.28);
+  }
+  .brand,
+  .nav__rest {
+    display: none;
+  }
+  .nav {
+    display: grid;
+    flex: 1;
+    gap: 2px;
+  }
+  .nav__link {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 44px;
+    padding: 4px 0;
+    font-size: 10px;
+    line-height: 1.2;
+  }
+  .view,
+  body.is-home .view {
+    padding: 12px calc(16px + env(safe-area-inset-right)) 20px 16px;
+  }
+  body.is-home.is-phone .view {
+    max-width: none;
+    padding: 8px calc(14px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
+  }
+  .toast-region,
+  body.is-phone .toast-region {
+    left: auto;
+    width: min(360px, calc(100vw - 32px));
+    bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+  .sky__city {
+    bottom: 0;
+  }
+  /* Display no celular deitado: letras legíveis e rolagem, em vez de encolher tudo. */
+  body.is-display {
+    --u: 1vw;
+    overflow: auto;
+  }
+  .dialog:has(.choices) {
+    padding: 14px 16px;
+  }
+  .choices {
+    margin-top: 8px;
+  }
+  .choice {
+    padding: 12px 10px;
+  }
+  .dialog__actions {
+    margin-top: 12px;
+  }
+  .display .display__fs {
+    width: 44px;
+    height: 44px;
+  }
+  .display :is(.display__brand span, .display__date, .display__weather, .display__msg, .display__result-detail, .display__notice p, .display__notice-label, .display__qr span, .display__signature) {
+    font-size: 12px;
+  }
+  .display {
+    height: auto;
+    min-height: 100dvh;
+    padding-left: calc(14px + env(safe-area-inset-left));
+    padding-right: calc(14px + env(safe-area-inset-right));
+  }
+  .display .keypad__key {
+    min-height: 44px;
+  }
+
+  .home {
+    gap: 12px;
+    min-height: 0;
+  }
+  .home .home__header {
+    flex-wrap: nowrap;
+    min-height: 44px;
+  }
+  .home__header .display__logo {
+    width: 48px;
+    height: 44px;
+  }
+  .home__header h1 {
+    font-size: 17px;
+  }
+  .home__header .display__brand p {
+    display: none;
+  }
+  /* Hora e data na mesma linha: a altura vai para o conteúdo. */
+  .home__header .display__clock {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: flex-end;
+    flex: none;
+    column-gap: 12px;
+    max-width: 60%;
+  }
+  .home__header .display__time {
+    font-size: 26px;
+  }
+  .home__header .display__date,
+  .home__header .display__weather {
+    max-width: none;
+    font-size: 12px;
+  }
+  .home__header .display__fs {
+    width: 44px;
+    height: 44px;
+  }
+
+  .home .home__main {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    gap: 12px;
+  }
+  .home .home__center,
+  .home .home__side {
+    gap: 12px;
+  }
+  .home .home__panel {
+    padding: 12px;
+  }
+  .home__entry,
+  .home .entry-picker {
+    gap: 8px;
+  }
+  .home:not(.home--phone) .home__entry {
+    justify-content: flex-start;
+  }
+  .home .entry-picker__label {
+    font-size: 15px;
+  }
+  .home .entry-picker__control {
+    width: 100%;
+    max-width: 300px;
+    gap: 6px;
+  }
+  .home .stepper {
+    flex-shrink: 0;
+    width: 46px;
+    height: 48px;
+  }
+  .home .entry-picker__input {
+    flex: 1;
+    width: 0;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 0 4px;
+    font-size: clamp(32px, 5vw, 42px);
+  }
+  .home .entry-picker__chips {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(40px, 1fr));
+    gap: 6px;
+    width: 100%;
+    max-width: 300px;
+  }
+  .home .chip {
+    padding: 0 2px;
+  }
+  .home .entry-picker__msg:empty {
+    display: none;
+  }
+  .home .display__now {
+    min-height: 46px;
+    font-size: 16px;
+  }
+
+  .home .display__result {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    align-content: center;
+    gap: 4px 14px;
+    min-height: 0;
+    padding: 12px;
+  }
+  .home .display__result.is-empty {
+    font-size: 15px;
+  }
+  .home .display__result.is-empty .home__window {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    width: min(38vh, 130px);
+  }
+  .home .display__result.is-empty p {
+    grid-row: 1 / span 2;
+  }
+  .home .home__exit {
+    flex-direction: column;
+    align-self: end;
+    align-items: center;
+    gap: 2px;
+  }
+  .home .display__result-label {
+    font-size: 12px;
+  }
+  .home .display__result-time {
+    font-size: clamp(38px, 7vw, 60px);
+  }
+  .home .display__result-detail {
+    align-self: start;
+    font-size: 12px;
+    text-wrap: balance;
+  }
+  .home .ring,
+  body.is-home .home.home--pc .ring,
+  :fullscreen body.is-home .home .ring {
+    --ring-size: clamp(150px, min(100svh - 140px, 25vw), 260px);
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    width: var(--ring-size);
+  }
+  .home [data-copy] {
+    position: absolute;
+    inset: auto auto 6px 6px;
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+    gap: 0;
+    font-size: 0;
+  }
+  .home .home__side {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: none;
+  }
+  .home .display__footer {
+    flex-direction: row;
+    text-align: left;
+  }
+  .home .display__logos img {
+    height: 24px;
+  }
+
+  .home--phone .home__main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .home--phone .home__center {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .home--phone .home__header {
+    grid-column: 1 / -1;
+  }
+  .home--phone .display__result {
+    min-height: 200px;
+  }
+  body.is-home .home--phone .ring {
+    --ring-size: clamp(140px, min(100cqh, 54cqw), 320px);
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    width: var(--ring-size);
+  }
+  .home--phone .display__result.is-empty .home__window {
+    width: min(90cqh, 44cqw);
+  }
+}
+/* Deitado e estreito (iPhone SE e parecidos): no Início, a saída fica acima do círculo. */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 560px) and (max-width: 720px) {
+  .home:not(.home--phone) .home__main {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .home:not(.home--phone) .display__result {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .home:not(.home--phone) :is(.ring, .display__result.is-empty .home__window, .display__result.is-empty p) {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .home .display__result-detail {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

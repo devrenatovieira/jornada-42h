@@ -1,20 +1,22 @@
 /**
  * Início: mesmo visual do painel, para uso pessoal. A chegada fica fixa no horário informado
  * (não acompanha o relógio, como no painel), com timer, lembretes e últimas consultas.
- * No modo PC (`pc`), fica só o essencial: saída com o timer, limite de entrada e últimos horários.
+ * No modo PC, fica só o essencial: saída com o timer, limite de entrada e últimos horários.
+ * No modo celular, a saída e a chegada cabem na primeira tela, sem o menu; o resto fica logo abaixo.
  */
 import { RULES, calculateExit, displayState, exitDate, formatDuration, formatDateBR, pontoTime, toISODate } from '../core/calculations.js';
 import { getProfile } from '../database/usersRepository.js';
 import { saveQuery, listHistory } from '../database/historyRepository.js';
 import { getClockOffset, getEntryWindow } from '../database/settingsRepository.js';
 import { validateEntry } from '../core/validation.js';
-import { icon, escapeHtml, copyText } from '../ui/dom.js';
+import { icon, escapeHtml, copyText, isTouch } from '../ui/dom.js';
 import { createEntryPicker } from '../ui/entry-picker.js';
 import { brandLogos, brandVideo, clock, entryNotice, startBrandVideo, updateClock } from '../ui/display-parts.js';
 import { countdownRing, updateCountdownRing } from '../ui/countdown-ring.js';
 import { skyWindow, updateSkyWindow } from '../ui/sky-window.js';
 import { bindFullscreen, fullscreenButton } from '../ui/fullscreen.js';
 import { toast, errorMessage } from '../ui/toast.js';
+import { canInstall, onInstallChange, promptInstall } from '../services/install.js';
 import { reminderStatus, enableReminders, disableReminders, scheduleExitReminders } from '../services/reminders.js';
 
 /** Tempo sem alterações até a consulta ir para o histórico. */
@@ -22,8 +24,12 @@ const SAVE_DELAY_MS = 1200;
 /** Da entrada à saída (jornada + intervalo): o círculo do timer cheio. */
 const SHIFT_MS = (RULES.dailyWorkMinutes + RULES.breakMinutes) * 60_000;
 
-/** @param {HTMLElement} container @param {{ pc?: boolean }} [options] */
-export async function renderDashboard(container, { pc = false } = {}) {
+/** @typedef {'home' | 'pc' | 'phone'} DashboardMode */
+
+/** @param {HTMLElement} container @param {DashboardMode} [mode] */
+export async function renderDashboard(container, mode = 'home') {
+  const pc = mode === 'pc';
+  const phone = mode === 'phone';
   const [profile, recent, entryWindow, clockOffset] = await Promise.all([getProfile(), listHistory(5), getEntryWindow(), getClockOffset()]);
   /** Os horários da tela são os do relógio do ponto; as datas do histórico, as do aparelho. */
   const pontoNow = () => pontoTime(clockOffset);
@@ -39,46 +45,59 @@ export async function renderDashboard(container, { pc = false } = {}) {
             <div data-recent></div>
           </section>`;
 
-  container.innerHTML = `
-    <div class="home${pc ? ' home--pc' : ''}">
+  const entryPanel = `
+        <section class="home__panel home__entry" aria-label="Horário de chegada">
+          <div class="home__picker"></div>
+          ${nowButton}
+        </section>`;
+  const resultPanel = '<section class="display__result" data-testid="result" aria-live="polite"></section>';
+  const remindersPanel = '<section class="home__panel reminders" data-testid="reminders" aria-live="polite"></section>';
+  const installPanel = `
+          <section class="home__panel home__install" data-testid="install" hidden>
+            <div class="reminders__text">
+              <h2>${icon('smartphone', 18)} Instalar no celular</h2>
+              <p class="muted">Abra o Zire Timer direto da tela inicial, mesmo sem internet.</p>
+            </div>
+            <button type="button" class="btn btn--primary" data-install>${icon('download', 16)} Instalar</button>
+          </section>`;
+
+  const header = `
       <header class="home__header">
+        ${phone ? `<a href="#/dashboard" class="home__back" aria-label="Voltar ao Início">${icon('arrow-left', 22)}</a>` : ''}
         <div class="display__brand">
           ${brandVideo()}
           <div>
-            <h1 data-testid="greeting">${firstName ? `Olá, ${escapeHtml(firstName)}!` : 'Olá! Bem-vindo ao Zire Timer.'}</h1>
+            <h1 data-testid="greeting">${firstName ? `Olá, ${escapeHtml(firstName)}!` : 'Olá!<span class="home__welcome"> Bem-vindo ao Zire Timer.</span>'}</h1>
             <p>${pc ? 'Acompanhe seu horário de saída.' : 'Informe sua chegada para ver o horário de saída.'}</p>
           </div>
         </div>
         ${clock('home-clock')}
-        ${fullscreenButton()}
-      </header>
+        ${phone ? '' : fullscreenButton()}
+      </header>`;
 
+  // No modo celular o cabeçalho entra no bloco da primeira tela, que tem a altura exata do aparelho.
+  container.innerHTML = `
+    <div class="home${mode === 'home' ? '' : ` home--${mode}`}">
+      ${phone ? '' : header}
       <div class="home__main">
-        ${
-          pc
-            ? ''
-            : `<section class="home__panel home__entry" aria-label="Horário de chegada">
-          <div class="home__picker"></div>
-          ${nowButton}
-        </section>`
-        }
-
+        ${mode === 'home' ? entryPanel : ''}
         <div class="home__center">
-          <section class="display__result" data-testid="result" aria-live="polite"></section>
-          ${pc ? nowButton : recentPanel}
+          ${phone ? header : ''}
+          ${resultPanel}
+          ${{ home: recentPanel, pc: nowButton, phone: entryPanel }[mode]}
         </div>
 
         <aside class="home__side">
           <div class="display__notice" data-testid="home-notice"></div>
           ${
-            pc
-              ? recentPanel
+            mode !== 'home'
+              ? `${phone ? remindersPanel + installPanel : ''}${recentPanel}`
               : `<ul class="summary" aria-label="Resumo da jornada">
             <li>${icon('briefcase')}<span>Jornada diária</span><strong>${formatDuration(RULES.dailyWorkMinutes)}</strong></li>
             <li>${icon('coffee')}<span>Intervalo</span><strong>${formatDuration(RULES.breakMinutes)}</strong></li>
             <li>${icon('calendar-days')}<span>Jornada semanal</span><strong>${RULES.weeklyHours}h</strong></li>
           </ul>
-          <section class="home__panel reminders" data-testid="reminders" aria-live="polite"></section>`
+          ${remindersPanel}`
           }
         </aside>
       </div>
@@ -112,7 +131,7 @@ export async function renderDashboard(container, { pc = false } = {}) {
 
   /** "Cheguei agora": some fora da janela; com a chegada informada, vira a confirmação dela. */
   function renderNow() {
-    nowBtn.hidden = displayState(pontoNow(), entryWindow).phase !== 'open' || (pc && Boolean(current));
+    nowBtn.hidden = displayState(pontoNow(), entryWindow).phase !== 'open' || (mode !== 'home' && Boolean(current));
     nowBtn.disabled = Boolean(current);
     const html = current ? `${icon('circle-check', 34)}<span>Chegada às ${current}</span>` : `${icon('clock', 34)}<span>Cheguei agora</span>`;
     if (nowBtn.dataset.entry !== (current ?? '')) {
@@ -174,7 +193,7 @@ export async function renderDashboard(container, { pc = false } = {}) {
       </div>
       ${countdownRing()}
       <span class="display__result-detail">Entrada ${current} + ${formatDuration(RULES.dailyWorkMinutes)} de jornada + ${formatDuration(RULES.breakMinutes)} de intervalo</span>
-      <button type="button" class="btn btn--on-dark" data-copy>${icon('copy', 16)} Copiar</button>`;
+      <button type="button" class="btn btn--on-dark" data-copy>${icon('copy', 18)} Copiar</button>`;
     tick();
   }
 
@@ -297,7 +316,16 @@ export async function renderDashboard(container, { pc = false } = {}) {
     }
     renderReminders();
   });
-  if (!pc) setTimeout(() => picker.focus(), 50);
+  // No toque, focar abriria o teclado do aparelho por cima da saída.
+  if (mode === 'home' && !isTouch()) setTimeout(() => picker.focus(), 50);
+
+  const installBox = /** @type {HTMLElement | null} */ (container.querySelector('.home__install'));
+  const renderInstall = () => {
+    if (installBox) installBox.hidden = !canInstall();
+  };
+  renderInstall();
+  const unbindInstall = onInstallChange(renderInstall);
+  installBox?.querySelector('[data-install]')?.addEventListener('click', () => void promptInstall());
 
   resultBox.addEventListener('click', async (e) => {
     if (!current || !(/** @type {HTMLElement} */ (e.target).closest('[data-copy]'))) return;
@@ -319,6 +347,7 @@ export async function renderDashboard(container, { pc = false } = {}) {
   return () => {
     clearInterval(countdown);
     unbindFullscreen();
+    unbindInstall();
     window.removeEventListener('online', resumeReminders);
     void persist();
   };

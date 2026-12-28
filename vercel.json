@@ -10,7 +10,10 @@
       "experimentalTriggers": [{ "type": "queue/v2beta", "topic": "exit-reminders" }]
     }
   },
-  "redirects": [{ "source": "/painel", "destination": "/#/painel", "permanent": false }],
+  "redirects": [
+    { "source": "/painel", "destination": "/#/painel", "permanent": false },
+    { "source": "/celular", "destination": "/#/celular", "permanent": false }
+  ],
   "headers": [
     {
       "source": "/service-worker.js",

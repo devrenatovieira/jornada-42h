@@ -38,7 +38,18 @@ Abra **https://jornada-42h.vercel.app/painel** no display (redireciona para `#/p
 
 ## Modo PC
 
-Em **Modo painel** o app pergunta: **Display** (tela compartilhada, acima) ou **PC** (`#/pc`). O modo PC é o Início enxuto para deixar aberto no computador: só a sua saída com o timer, o limite de entrada e os últimos horários. A chegada vem do Início, de **Cheguei agora** ou de um toque nos últimos horários.
+Em **Modo painel** o app pergunta: **Display** (tela compartilhada, acima), **PC** (`#/pc`) ou **Celular** (`#/celular`, abaixo). O modo PC é o Início enxuto para deixar aberto no computador: só a sua saída com o timer, o limite de entrada e os últimos horários. A chegada vem do Início, de **Cheguei agora** ou de um toque nos últimos horários.
+
+## Modo celular (Android e iPhone)
+
+Em **Modo painel** (no celular, **Modo** na barra de baixo) escolha **Celular** (`#/celular`), ou abra **https://jornada-42h.vercel.app/celular**.
+
+- Tela cheia, sem o menu: a **saída com o timer** e a **chegada** (Cheguei agora, ±1 minuto, atalhos) cabem na primeira tela, sem rolar, a partir de 320×568. O círculo se ajusta ao espaço que sobra em cada aparelho. Limite de entrada, lembretes e últimas consultas vêm ao rolar.
+- **Deitado**, a saída e a chegada ficam lado a lado. Recortes de câmera e a barra de gestos são respeitados (`env(safe-area-inset-*)`).
+- O teclado do aparelho só abre ao tocar no campo e fecha sozinho com o horário completo.
+- No Android aparece o botão **Instalar** quando o navegador oferece a instalação; no iPhone, o caminho é Compartilhar → **Adicionar à Tela de Início** (necessário também para os lembretes).
+
+O **Início** e as demais páginas também se adaptam: barra inferior em pé, menu lateral compacto deitado e alvos de toque de pelo menos 44 px.
 
 ## Fundo conforme a hora e o tempo
 

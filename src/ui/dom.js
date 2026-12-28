@@ -20,6 +20,9 @@ export function icon(name, size = 18) {
   return `<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${children}</svg>`;
 }
 
+/** Aparelho usado com o dedo (celular, tablet): sem mouse como entrada principal. */
+export const isTouch = () => window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+
 /** Copia texto para a área de transferência (com fallback). @param {string} text */
 export async function copyText(text) {
   try {

@@ -78,7 +78,7 @@ export async function renderSettings(container) {
 
     <section class="card">
       <h2>Fundo</h2>
-      <p class="muted">Aparece no Início, no modo PC e no painel. Suas imagens (JPG, PNG ou WebP) ficam só neste aparelho e são escurecidas para o texto continuar legível.</p>
+      <p class="muted">Aparece no Início, nos modos PC e celular e no painel. Suas imagens (JPG, PNG ou WebP) ficam só neste aparelho e são escurecidas para o texto continuar legível.</p>
       <div class="backdrop-picker" data-testid="background-picker"></div>
     </section>
 

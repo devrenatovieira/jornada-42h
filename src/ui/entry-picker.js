@@ -4,7 +4,7 @@
  */
 import { DEFAULT_WINDOW, parseTime, formatTime, quickTimes } from '../core/calculations.js';
 import { validateEntry } from '../core/validation.js';
-import { icon, escapeHtml } from './dom.js';
+import { icon, escapeHtml, isTouch } from './dom.js';
 
 /**
  * @param {{ value?: string, entryWindow?: import('../core/calculations.js').EntryWindow, onChange: (result: ReturnType<typeof validateEntry>) => void, onSubmit?: () => void }} options
@@ -19,7 +19,7 @@ export function createEntryPicker({ value = '', entryWindow = DEFAULT_WINDOW, on
     <label class="entry-picker__label" for="entry-input">Que horas você chegou?</label>
     <div class="entry-picker__control">
       <button type="button" class="stepper" data-step="-1" aria-label="Diminuir um minuto">${icon('minus', 20)}</button>
-      <input id="entry-input" class="entry-picker__input" type="text" inputmode="numeric" autocomplete="off"
+      <input id="entry-input" class="entry-picker__input" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off"
         placeholder="--:--" maxlength="5" aria-describedby="entry-msg" data-testid="entry-input" value="${escapeHtml(value)}" />
       <button type="button" class="stepper" data-step="1" aria-label="Aumentar um minuto">${icon('plus', 20)}</button>
     </div>
@@ -63,6 +63,8 @@ export function createEntryPicker({ value = '', entryWindow = DEFAULT_WINDOW, on
     const digits = input.value.replace(/\D/g, '').slice(0, 4);
     input.value = digits.length > 2 ? `${digits.slice(0, 2)}:${digits.slice(2)}` : digits;
     emit();
+    // Horário completo no celular: fecha o teclado, que cobre a saída (no iPhone ele nem tem Enter).
+    if (digits.length === 4 && isTouch() && validateEntry(input.value, entryWindow).valid) input.blur();
   });
   input.addEventListener('keydown', (event) => {
     if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
@@ -70,6 +72,7 @@ export function createEntryPicker({ value = '', entryWindow = DEFAULT_WINDOW, on
       step(event.key === 'ArrowUp' ? 1 : -1);
     } else if (event.key === 'Enter') {
       onSubmit?.();
+      if (isTouch()) input.blur();
     }
   });
   input.addEventListener('focus', () => input.select());

@@ -7,7 +7,7 @@ import * as lucide from 'lucide';
 const ICONS = [
   'LayoutDashboard', 'Table2', 'History', 'Settings', 'Minus', 'Plus', 'Copy', 'Trash2', 'Download',
   'Sun', 'Moon', 'Search', 'Lock', 'LogIn', 'LogOut', 'Coffee', 'Briefcase', 'CalendarDays',
-  'CircleCheck', 'CircleX', 'Info', 'TriangleAlert', 'X', 'ArrowRight', 'Save', 'Clock',
+  'CircleCheck', 'CircleX', 'Info', 'TriangleAlert', 'X', 'ArrowRight', 'ArrowLeft', 'Save', 'Clock',
   'Maximize', 'Minimize', 'Delete', 'Smartphone', 'Monitor', 'Bell', 'BellOff', 'BellRing',
 ];
 

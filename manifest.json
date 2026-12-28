@@ -42,6 +42,10 @@
   ],
   "shortcuts": [
     {
+      "name": "Modo celular",
+      "url": "./index.html#/celular"
+    },
+    {
       "name": "Tabela de horários",
       "url": "./index.html#/tabela"
     },

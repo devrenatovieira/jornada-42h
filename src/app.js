@@ -13,25 +13,32 @@ import { renderDisplay } from './pages/display.js';
 import { choiceDialog } from './ui/dialog.js';
 import { startSky } from './ui/sky.js';
 
-/** @type {Array<import('./router.js').Route & { icon: string, label: string, desktopOnly?: boolean, hidden?: boolean }>} */
+/** @type {Array<import('./router.js').Route & { icon: string, label: string, shortLabel?: string, hidden?: boolean }>} */
 const ROUTES = [
-  { path: '/dashboard', title: 'Dashboard', label: 'Início', icon: 'layout-dashboard', render: renderDashboard },
+  { path: '/dashboard', title: 'Dashboard', label: 'Início', icon: 'layout-dashboard', render: (el) => renderDashboard(el) },
   { path: '/tabela', title: 'Tabela de horários', label: 'Tabela', icon: 'table-2', render: renderTable },
   { path: '/historico', title: 'Histórico', label: 'Histórico', icon: 'history', render: renderHistory },
   { path: '/configuracoes', title: 'Configurações', label: 'Configurações', icon: 'settings', render: renderSettings },
   // Painel em tela cheia para o display compartilhado (também em /painel, via redirect da Vercel).
-  { path: '/painel', title: 'Painel', label: 'Modo painel', icon: 'monitor', render: renderDisplay, desktopOnly: true },
+  { path: '/painel', title: 'Painel', label: 'Modo painel', shortLabel: 'Modo', icon: 'monitor', render: renderDisplay },
   // Início enxuto para deixar aberto no computador; aberto pela escolha do Modo painel.
-  { path: '/pc', title: 'Modo PC', label: 'Modo PC', icon: 'monitor', render: (el) => renderDashboard(el, { pc: true }), hidden: true },
+  { path: '/pc', title: 'Modo PC', label: 'Modo PC', icon: 'monitor', render: (el) => renderDashboard(el, 'pc'), hidden: true },
+  // Tela cheia para Android e iPhone (também em /celular, via redirect da Vercel).
+  { path: '/celular', title: 'Modo celular', label: 'Modo celular', icon: 'smartphone', render: (el) => renderDashboard(el, 'phone'), hidden: true },
 ];
 
 const DISPLAY_PATH = '/painel';
 const HOME_PATH = '/dashboard';
 const PC_PATH = '/pc';
+const PHONE_PATH = '/celular';
+
+/** No celular só o começo do rótulo aparece ("Modo painel" → "Modo"), para caber na barra. @param {{ label: string, shortLabel?: string }} route */
+const navLabel = ({ label, shortLabel = label }) =>
+  label === shortLabel ? label : `${shortLabel}<span class="nav__rest">${label.slice(shortLabel.length)}</span>`;
 
 function renderNav() {
   /** @type {HTMLElement} */ (document.getElementById('nav')).innerHTML = ROUTES.filter((r) => !r.hidden).map(
-    (r) => `<a href="#${r.path}" class="nav__link${r.desktopOnly ? ' nav__link--desktop' : ''}" data-path="${r.path}">${icon(r.icon, 20)}<span>${r.label}</span></a>`,
+    (r) => `<a href="#${r.path}" class="nav__link" data-path="${r.path}" aria-label="${r.label}">${icon(r.icon, 20)}<span>${navLabel(r)}</span></a>`,
   ).join('');
 }
 
@@ -46,6 +53,7 @@ function setupModeChoice() {
       options: [
         { value: DISPLAY_PATH, label: 'Display', description: 'Tela compartilhada, com teclado e QR code', icon: 'monitor' },
         { value: PC_PATH, label: 'PC', description: 'Só a sua saída, o limite e os últimos horários', icon: 'layout-dashboard' },
+        { value: PHONE_PATH, label: 'Celular', description: 'Tela cheia para Android e iPhone, tudo ao alcance do polegar', icon: 'smartphone' },
       ],
     });
     if (path) location.hash = path;
@@ -83,9 +91,10 @@ async function main() {
     fallback: '/dashboard',
     onChange(route) {
       document.body.classList.toggle('is-display', route.path === DISPLAY_PATH);
-      document.body.classList.toggle('is-home', route.path === HOME_PATH || route.path === PC_PATH);
+      document.body.classList.toggle('is-home', [HOME_PATH, PC_PATH, PHONE_PATH].includes(route.path));
+      document.body.classList.toggle('is-phone', route.path === PHONE_PATH);
       updateBarColor();
-      const navPath = route.path === PC_PATH ? DISPLAY_PATH : route.path;
+      const navPath = [PC_PATH, PHONE_PATH].includes(route.path) ? DISPLAY_PATH : route.path;
       document.querySelectorAll('[data-path]').forEach((link) => {
         const active = link.getAttribute('data-path') === navPath;
         link.classList.toggle('is-active', active);
