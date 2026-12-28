@@ -15,7 +15,7 @@ const noSideScroll = (page) => page.evaluate(() => document.documentElement.scro
 /** Distância entre o fim do elemento e o fim da tela (negativa: está abaixo da dobra). */
 const roomBelow = (locator) => locator.evaluate((el) => window.innerHeight - el.getBoundingClientRect().bottom);
 
-test('modo celular: escolhido no menu, informa a chegada, some o menu e volta ao Início', async ({ browser }) => {
+test('modo celular: só o contador; a chegada vem do Início', async ({ browser }) => {
   const page = await openPhone(browser, [390, 844]);
   const errors = trackErrors(page);
   await openApp(page);
@@ -23,43 +23,51 @@ test('modo celular: escolhido no menu, informa a chegada, some o menu e volta ao
   await page.getByRole('button', { name: /^Celular/ }).tap();
   await expect(page).toHaveURL(/#\/celular$/);
   await expect(page.locator('.sidebar')).toBeHidden();
-  await expect(page.getByTestId('entry-input')).not.toBeFocused();
+  await expect(page.locator('.ring')).toHaveCount(0);
 
-  await page.getByTestId('now-button').tap();
-  await expect(page.getByTestId('result-exit')).toHaveText('17:24');
-  await expect(page.getByTestId('now-button')).toBeHidden();
-  await page.getByRole('button', { name: 'Aumentar um minuto' }).tap();
-  await expect(page.getByTestId('result-exit')).toHaveText('17:25');
-  await expect(page.getByTestId('reminders')).toBeAttached();
-  await expect(page.getByTestId('install')).toBeHidden();
+  // Sem chegada: o atalho leva ao Início.
+  await page.getByRole('link', { name: 'Informar chegada' }).tap();
+  await expect(page).toHaveURL(/#\/dashboard$/);
+  await consult(page, '07:42');
+  await expect(page.locator('.recent__item')).toHaveCount(1);
+
+  await openApp(page, '/celular');
+  await expect(page.getByTestId('result-exit')).toHaveText('17:06');
+  const count = page.locator('.ring__center strong');
+  await expect(count).toHaveText(/^09:0[56]:\d\d$/);
+  const before = await count.textContent();
+  await page.clock.runFor(3000);
+  await expect(count).not.toHaveText(before ?? '');
+  await expect(page.locator('.app :is(input, button, .home__panel, .display__notice, .display__clock, footer):visible')).toHaveCount(0);
 
   await page.getByRole('link', { name: 'Voltar ao Início' }).tap();
-  await expect(page).toHaveURL(/#\/dashboard$/);
   await expect(page.locator('.sidebar')).toBeVisible();
   expect(errors).toEqual([]);
   await page.context().close();
 });
 
-test('modo celular: saída e chegada cabem na primeira tela, em pé e deitado', async ({ browser }) => {
+test('modo celular: o contador cabe na tela sem rolar, em pé e deitado', async ({ browser }) => {
   await Promise.all(
     [...PORTRAIT, ...LANDSCAPE].map(async (size) => {
       const page = await openPhone(browser, size);
-      // Pior caso do cabeçalho: tempo em Manaus ao lado da data.
-      await page.route('**/api/weather', (route) => route.fulfill({ json: { kind: 'clouds', label: 'Parcialmente nublado', temp: 31 } }));
-      await openApp(page, '/celular');
       const label = size.join('x');
-      expect(await noSideScroll(page), label).toBe(true);
-      await page.getByTestId('entry-input').fill('07:42');
-      await expect(page.locator('.ring')).toBeVisible();
-      expect(await noSideScroll(page), label).toBe(true);
-      expect(await roomBelow(page.locator('.home__entry')), label).toBeGreaterThanOrEqual(0);
-      // O círculo não invade a borda do próprio cartão.
-      const inside = await page.locator('.ring').evaluate((ring) => {
-        const r = ring.getBoundingClientRect();
-        const box = /** @type {HTMLElement} */ (ring.closest('.display__result')).getBoundingClientRect();
-        return r.top >= box.top && r.bottom <= box.bottom && r.left >= box.left && r.right <= box.right;
+      const fits = () => page.evaluate(() => document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= innerWidth);
+      await openApp(page, '/celular');
+      await expect(page.getByRole('link', { name: 'Informar chegada' })).toBeInViewport({ ratio: 1 });
+      expect(await fits(), label).toBe(true);
+      await openApp(page);
+      await consult(page, '07:42');
+      await expect(page.locator('.recent__item')).toHaveCount(1);
+      await openApp(page, '/celular');
+      await expect(page.locator('.ring')).toBeInViewport({ ratio: 1 });
+      await expect(page.getByTestId('result-exit')).toBeInViewport({ ratio: 1 });
+      expect(await fits(), label).toBe(true);
+      const overlap = await page.evaluate(() => {
+        const [a, b, c] = ['.ring', '.home__exit', '.home__back'].map((sel) => /** @type {Element} */ (document.querySelector(sel)).getBoundingClientRect());
+        const hit = (p, q) => p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom;
+        return hit(a, b) || hit(a, c) || hit(b, c);
       });
-      expect(inside, label).toBe(true);
+      expect(overlap, label).toBe(false);
       await page.context().close();
     }),
   );
@@ -100,21 +108,6 @@ test('todas as telas: sem rolagem horizontal, em pé e deitado', async ({ browse
       await page.context().close();
     }),
   );
-});
-
-test('modo celular: oferece instalar quando o navegador permite', async ({ browser }) => {
-  const page = await openPhone(browser, [390, 844]);
-  await openApp(page, '/celular');
-  await consult(page, '07:42');
-  await page.evaluate(() => {
-    const event = new Event('beforeinstallprompt', { cancelable: true });
-    Object.assign(event, { prompt: async () => { document.body.dataset.prompted = 'true'; } });
-    window.dispatchEvent(event);
-  });
-  await page.getByRole('button', { name: 'Instalar' }).tap();
-  await expect(page.locator('body')).toHaveAttribute('data-prompted', 'true');
-  await expect(page.getByTestId('install')).toBeHidden();
-  await page.context().close();
 });
 
 test('computador: a saudação completa tem um tamanho só', async ({ page }) => {

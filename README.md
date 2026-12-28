@@ -44,12 +44,11 @@ Em **Modo painel** o app pergunta: **Display** (tela compartilhada, acima), **PC
 
 Em **Modo painel** (no celular, **Modo** na barra de baixo) escolha **Celular** (`#/celular`), ou abra **https://jornada-42h.vercel.app/celular**.
 
-- Tela cheia, sem o menu: a **saída com o timer** e a **chegada** (Cheguei agora, ±1 minuto, atalhos) cabem na primeira tela, sem rolar, a partir de 320×568. O círculo se ajusta ao espaço que sobra em cada aparelho. Limite de entrada, lembretes e últimas consultas vêm ao rolar.
-- **Deitado**, a saída e a chegada ficam lado a lado. Recortes de câmera e a barra de gestos são respeitados (`env(safe-area-inset-*)`).
-- O teclado do aparelho só abre ao tocar no campo e fecha sozinho com o horário completo.
-- No Android aparece o botão **Instalar** quando o navegador oferece a instalação; no iPhone, o caminho é Compartilhar → **Adicionar à Tela de Início** (necessário também para os lembretes).
+- **Só o contador regressivo**, em tela cheia e sem o menu, com a hora da saída junto e o botão de voltar. A chegada é informada no **Início**; sem ela, a tela mostra o atalho **Informar chegada**.
+- O círculo ocupa o espaço de cada aparelho, em pé ou deitado, sem rolagem. Recortes de câmera e a barra de gestos são respeitados (`env(safe-area-inset-*)`).
+- Para instalar: no Android, menu do navegador → **Instalar app**; no iPhone, Compartilhar → **Adicionar à Tela de Início** (necessário também para os lembretes).
 
-O **Início** e as demais páginas também se adaptam: barra inferior em pé, menu lateral compacto deitado e alvos de toque de pelo menos 44 px.
+O **Início** e as demais páginas também se adaptam: o teclado fecha sozinho com o horário completo, barra inferior em pé, menu lateral compacto deitado e alvos de toque de pelo menos 44 px.
 
 ## Fundo conforme a hora e o tempo
 

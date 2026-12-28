@@ -23,7 +23,7 @@ const ROUTES = [
   { path: '/painel', title: 'Painel', label: 'Modo painel', shortLabel: 'Modo', icon: 'monitor', render: renderDisplay },
   // Início enxuto para deixar aberto no computador; aberto pela escolha do Modo painel.
   { path: '/pc', title: 'Modo PC', label: 'Modo PC', icon: 'monitor', render: (el) => renderDashboard(el, 'pc'), hidden: true },
-  // Tela cheia para Android e iPhone (também em /celular, via redirect da Vercel).
+  // Só o contador regressivo, para Android e iPhone (também em /celular, via redirect da Vercel).
   { path: '/celular', title: 'Modo celular', label: 'Modo celular', icon: 'smartphone', render: (el) => renderDashboard(el, 'phone'), hidden: true },
 ];
 
@@ -53,7 +53,7 @@ function setupModeChoice() {
       options: [
         { value: DISPLAY_PATH, label: 'Display', description: 'Tela compartilhada, com teclado e QR code', icon: 'monitor' },
         { value: PC_PATH, label: 'PC', description: 'Só a sua saída, o limite e os últimos horários', icon: 'layout-dashboard' },
-        { value: PHONE_PATH, label: 'Celular', description: 'Tela cheia para Android e iPhone, tudo ao alcance do polegar', icon: 'smartphone' },
+        { value: PHONE_PATH, label: 'Celular', description: 'Só o contador regressivo, em tela cheia', icon: 'smartphone' },
       ],
     });
     if (path) location.hash = path;

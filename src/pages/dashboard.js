@@ -2,7 +2,7 @@
  * Início: mesmo visual do painel, para uso pessoal. A chegada fica fixa no horário informado
  * (não acompanha o relógio, como no painel), com timer, lembretes e últimas consultas.
  * No modo PC, fica só o essencial: saída com o timer, limite de entrada e últimos horários.
- * No modo celular, a saída e a chegada cabem na primeira tela, sem o menu; o resto fica logo abaixo.
+ * No modo celular, só o contador regressivo em tela cheia; a chegada é informada no Início.
  */
 import { RULES, calculateExit, displayState, exitDate, formatDuration, formatDateBR, pontoTime, toISODate } from '../core/calculations.js';
 import { getProfile } from '../database/usersRepository.js';
@@ -16,7 +16,6 @@ import { countdownRing, updateCountdownRing } from '../ui/countdown-ring.js';
 import { skyWindow, updateSkyWindow } from '../ui/sky-window.js';
 import { bindFullscreen, fullscreenButton } from '../ui/fullscreen.js';
 import { toast, errorMessage } from '../ui/toast.js';
-import { canInstall, onInstallChange, promptInstall } from '../services/install.js';
 import { reminderStatus, enableReminders, disableReminders, scheduleExitReminders } from '../services/reminders.js';
 
 /** Tempo sem alterações até a consulta ir para o histórico. */
@@ -45,25 +44,18 @@ export async function renderDashboard(container, mode = 'home') {
             <div data-recent></div>
           </section>`;
 
-  const entryPanel = `
-        <section class="home__panel home__entry" aria-label="Horário de chegada">
-          <div class="home__picker"></div>
-          ${nowButton}
-        </section>`;
   const resultPanel = '<section class="display__result" data-testid="result" aria-live="polite"></section>';
-  const remindersPanel = '<section class="home__panel reminders" data-testid="reminders" aria-live="polite"></section>';
-  const installPanel = `
-          <section class="home__panel home__install" data-testid="install" hidden>
-            <div class="reminders__text">
-              <h2>${icon('smartphone', 18)} Instalar no celular</h2>
-              <p class="muted">Abra o Zire Timer direto da tela inicial, mesmo sem internet.</p>
-            </div>
-            <button type="button" class="btn btn--primary" data-install>${icon('download', 16)} Instalar</button>
-          </section>`;
 
-  const header = `
+  const phoneLayout = () => `
+    <div class="home home--phone">
+      <h1 class="sr-only">Contagem para a saída</h1>
+      <a href="#/dashboard" class="home__back" aria-label="Voltar ao Início">${icon('arrow-left', 22)}</a>
+      ${resultPanel}
+    </div>`;
+
+  const fullLayout = () => `
+    <div class="home${pc ? ' home--pc' : ''}">
       <header class="home__header">
-        ${phone ? `<a href="#/dashboard" class="home__back" aria-label="Voltar ao Início">${icon('arrow-left', 22)}</a>` : ''}
         <div class="display__brand">
           ${brandVideo()}
           <div>
@@ -72,32 +64,35 @@ export async function renderDashboard(container, mode = 'home') {
           </div>
         </div>
         ${clock('home-clock')}
-        ${phone ? '' : fullscreenButton()}
-      </header>`;
+        ${fullscreenButton()}
+      </header>
 
-  // No modo celular o cabeçalho entra no bloco da primeira tela, que tem a altura exata do aparelho.
-  container.innerHTML = `
-    <div class="home${mode === 'home' ? '' : ` home--${mode}`}">
-      ${phone ? '' : header}
       <div class="home__main">
-        ${mode === 'home' ? entryPanel : ''}
+        ${
+          pc
+            ? ''
+            : `<section class="home__panel home__entry" aria-label="Horário de chegada">
+          <div class="home__picker"></div>
+          ${nowButton}
+        </section>`
+        }
+
         <div class="home__center">
-          ${phone ? header : ''}
           ${resultPanel}
-          ${{ home: recentPanel, pc: nowButton, phone: entryPanel }[mode]}
+          ${pc ? nowButton : recentPanel}
         </div>
 
         <aside class="home__side">
           <div class="display__notice" data-testid="home-notice"></div>
           ${
-            mode !== 'home'
-              ? `${phone ? remindersPanel + installPanel : ''}${recentPanel}`
+            pc
+              ? recentPanel
               : `<ul class="summary" aria-label="Resumo da jornada">
             <li>${icon('briefcase')}<span>Jornada diária</span><strong>${formatDuration(RULES.dailyWorkMinutes)}</strong></li>
             <li>${icon('coffee')}<span>Intervalo</span><strong>${formatDuration(RULES.breakMinutes)}</strong></li>
             <li>${icon('calendar-days')}<span>Jornada semanal</span><strong>${RULES.weeklyHours}h</strong></li>
           </ul>
-          ${remindersPanel}`
+          <section class="home__panel reminders" data-testid="reminders" aria-live="polite"></section>`
           }
         </aside>
       </div>
@@ -108,13 +103,15 @@ export async function renderDashboard(container, mode = 'home') {
       </footer>
     </div>`;
 
+  container.innerHTML = phone ? phoneLayout() : fullLayout();
+
   const root = /** @type {HTMLElement} */ (container.querySelector('.home'));
-  const nowBtn = /** @type {HTMLButtonElement} */ (root.querySelector('[data-now]'));
-  const noticeBox = /** @type {HTMLElement} */ (root.querySelector('.display__notice'));
-  startBrandVideo(root);
+  const nowBtn = /** @type {HTMLButtonElement | null} */ (root.querySelector('[data-now]'));
+  const noticeBox = /** @type {HTMLElement | null} */ (root.querySelector('.display__notice'));
+  if (!phone) startBrandVideo(root);
   const unbindFullscreen = bindFullscreen(root);
   const resultBox = /** @type {HTMLElement} */ (container.querySelector('.display__result'));
-  const recentBox = /** @type {HTMLElement} */ (container.querySelector('[data-recent]'));
+  const recentBox = /** @type {HTMLElement | null} */ (container.querySelector('[data-recent]'));
   const remindersBox = /** @type {HTMLElement | null} */ (container.querySelector('.reminders'));
   /** @type {string | null} saída com lembretes agendados nesta visita */
   let remindedExit = null;
@@ -131,7 +128,8 @@ export async function renderDashboard(container, mode = 'home') {
 
   /** "Cheguei agora": some fora da janela; com a chegada informada, vira a confirmação dela. */
   function renderNow() {
-    nowBtn.hidden = displayState(pontoNow(), entryWindow).phase !== 'open' || (mode !== 'home' && Boolean(current));
+    if (!nowBtn) return;
+    nowBtn.hidden = displayState(pontoNow(), entryWindow).phase !== 'open' || (pc && Boolean(current));
     nowBtn.disabled = Boolean(current);
     const html = current ? `${icon('circle-check', 34)}<span>Chegada às ${current}</span>` : `${icon('clock', 34)}<span>Cheguei agora</span>`;
     if (nowBtn.dataset.entry !== (current ?? '')) {
@@ -155,13 +153,13 @@ export async function renderDashboard(container, mode = 'home') {
   /** Relógio do cabeçalho e aviso da janela de entrada (não mexe na chegada informada). */
   function tickClock() {
     const now = pontoNow();
-    updateClock(root, now, clockOffset);
+    if (!phone) updateClock(root, now, clockOffset);
     updateSkyWindow(root, now);
     if (toISODate(new Date()) !== today) void startNewDay();
     const state = displayState(now, entryWindow);
     if (root.dataset.phase === state.phase) return;
     root.dataset.phase = state.phase;
-    noticeBox.innerHTML = entryNotice(state, entryWindow);
+    if (noticeBox) noticeBox.innerHTML = entryNotice(state, entryWindow);
     renderNow();
   }
 
@@ -182,7 +180,7 @@ export async function renderDashboard(container, mode = 'home') {
     resultBox.classList.toggle('is-empty', !current);
     renderNow();
     if (!current) {
-      resultBox.innerHTML = `<div class="home__window">${skyWindow()}</div><p>Informe a hora de chegada<br />para ver o horário de saída.</p>${pc ? '<a href="#/dashboard" class="btn btn--on-dark">Informar chegada</a>' : ''}`;
+      resultBox.innerHTML = `<div class="home__window">${skyWindow()}</div><p>Informe a hora de chegada<br />para ver o horário de saída.</p>${mode === 'home' ? '' : '<a href="#/dashboard" class="btn btn--on-dark">Informar chegada</a>'}`;
       updateSkyWindow(resultBox, new Date());
       return;
     }
@@ -199,6 +197,7 @@ export async function renderDashboard(container, mode = 'home') {
 
   /** @param {import('../database/historyRepository.js').HistoryEntry[]} items */
   function renderRecent(items) {
+    if (!recentBox) return;
     const today = toISODate(new Date());
     recentBox.innerHTML = items.length
       ? `<ul class="recent">${items
@@ -291,7 +290,7 @@ export async function renderDashboard(container, mode = 'home') {
   };
   resumeReminders();
   window.addEventListener('online', resumeReminders);
-  nowBtn.addEventListener('click', () => {
+  nowBtn?.addEventListener('click', () => {
     const state = displayState(pontoNow(), entryWindow);
     if (state.phase !== 'open') return;
     picker.setValue(state.entry);
@@ -319,20 +318,12 @@ export async function renderDashboard(container, mode = 'home') {
   // No toque, focar abriria o teclado do aparelho por cima da saída.
   if (mode === 'home' && !isTouch()) setTimeout(() => picker.focus(), 50);
 
-  const installBox = /** @type {HTMLElement | null} */ (container.querySelector('.home__install'));
-  const renderInstall = () => {
-    if (installBox) installBox.hidden = !canInstall();
-  };
-  renderInstall();
-  const unbindInstall = onInstallChange(renderInstall);
-  installBox?.querySelector('[data-install]')?.addEventListener('click', () => void promptInstall());
-
   resultBox.addEventListener('click', async (e) => {
     if (!current || !(/** @type {HTMLElement} */ (e.target).closest('[data-copy]'))) return;
     const ok = await copyText(`Entrada ${current} → Saída ${calculateExit(current)}`);
     toast(ok ? 'Horário copiado.' : 'Não foi possível copiar.', ok ? 'success' : 'error');
   });
-  recentBox.addEventListener('click', (e) => {
+  recentBox?.addEventListener('click', (e) => {
     const item = /** @type {HTMLElement} */ (e.target).closest('[data-entry]');
     if (!item) return;
     picker.setValue(/** @type {string} */ (item.getAttribute('data-entry')));
@@ -347,7 +338,6 @@ export async function renderDashboard(container, mode = 'home') {
   return () => {
     clearInterval(countdown);
     unbindFullscreen();
-    unbindInstall();
     window.removeEventListener('online', resumeReminders);
     void persist();
   };
