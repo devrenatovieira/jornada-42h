@@ -628,6 +628,139 @@ a {
 .segmented label:has(input:focus-visible) {
   outline: 3px solid var(--focus);
 }
+/* Escolha do fundo */
+.backdrop-picker {
+  display: grid;
+  gap: 16px;
+}
+.backdrop-picker .actions {
+  align-items: center;
+}
+.backdrops {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 14px;
+}
+.backdrop-item {
+  position: relative;
+  min-width: 0;
+}
+.backdrop {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  cursor: pointer;
+}
+.backdrop input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.backdrop__thumb {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--surface-2);
+  box-shadow: 0 0 0 1px var(--border);
+}
+.backdrop__thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.backdrop__live {
+  position: absolute;
+  inset: 0;
+  background:
+    url('../assets/manaus.svg') center bottom / 170% auto no-repeat,
+    linear-gradient(160deg, var(--sky-top), var(--sky-middle) 55%, var(--sky-base));
+}
+.backdrop__check {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  display: none;
+  border-radius: 50%;
+  background: var(--lime);
+  color: #10240a;
+}
+.backdrop__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.backdrop:hover .backdrop__thumb {
+  box-shadow: 0 0 0 2px var(--muted);
+}
+.backdrop input:checked ~ .backdrop__thumb {
+  box-shadow: 0 0 0 3px var(--primary);
+}
+.backdrop input:checked ~ .backdrop__thumb .backdrop__check {
+  display: grid;
+}
+.backdrop input:checked ~ .backdrop__name {
+  color: var(--text);
+}
+.backdrop input:focus-visible ~ .backdrop__thumb {
+  outline: 3px solid var(--focus);
+  outline-offset: 4px;
+}
+.backdrop-item__remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: rgb(0 0 0 / 0.62);
+  color: #fff;
+  cursor: pointer;
+}
+.backdrop-item__remove:hover {
+  background: #c0392b;
+}
+/* No celular, miniaturas em pé, como a tela. */
+@media (max-width: 720px) and (orientation: portrait) {
+  .backdrops {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px 10px;
+  }
+  .backdrop__thumb {
+    aspect-ratio: 9 / 16;
+    border-radius: 14px;
+  }
+  .backdrop__name {
+    font-size: 12.5px;
+    text-align: center;
+    white-space: normal;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  .backdrop__live {
+    background:
+      url('../assets/manaus.svg') 12% bottom / 420% auto no-repeat,
+      linear-gradient(160deg, var(--sky-top), var(--sky-middle) 55%, var(--sky-base));
+  }
+  .backdrop-item__remove {
+    width: 40px;
+    height: 40px;
+  }
+}
+.backdrop-picker .btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
 .privacy {
   display: flex;
   align-items: center;
@@ -805,7 +938,7 @@ body.is-display .sky__city:not(.sky__city--lights) {
   opacity: 0.22;
 }
 .display__signature {
-  text-shadow: 0 1px 6px var(--sky-base);
+  text-shadow: 0 1px 6px var(--backdrop-base);
 }
 /* O boto salta no rio de tempos em tempos. */
 .sky__boto {
@@ -901,12 +1034,82 @@ body.is-display .sky__city:not(.sky__city--lights) {
   }
 }
 
+/* ---------- Fundos escolhidos em Configurações (src/core/backgrounds.js) ---------- */
+:root {
+  --backdrop-base: var(--sky-base);
+}
+[data-backdrop='aurora'] {
+  --backdrop-base: #050f1a;
+  --backdrop-image: url('../assets/fundos/aurora.svg');
+}
+[data-backdrop='floresta'] {
+  --backdrop-base: #05201a;
+  --backdrop-image: url('../assets/fundos/floresta.svg');
+}
+[data-backdrop='encontro-das-aguas'] {
+  --backdrop-base: #0a2029;
+  --backdrop-image: url('../assets/fundos/encontro-das-aguas.svg');
+}
+[data-backdrop='galaxia'] {
+  --backdrop-base: #0b0920;
+  --backdrop-image: url('../assets/fundos/galaxia.svg');
+}
+[data-backdrop='por-do-sol'] {
+  --backdrop-base: #1c0c22;
+  --backdrop-shade: rgb(0 0 0 / 0.48);
+  --backdrop-image: url('../assets/fundos/por-do-sol.svg');
+}
+[data-backdrop='grafite'] {
+  --backdrop-base: #14171b;
+  --backdrop-image: url('../assets/fundos/grafite.svg');
+}
+/* Celular e telas em pé: ilustração própria, desenhada na vertical. */
+@media (orientation: portrait) {
+  [data-backdrop='aurora'] {
+    --backdrop-image: url('../assets/fundos/aurora-celular.svg');
+  }
+  [data-backdrop='floresta'] {
+    --backdrop-image: url('../assets/fundos/floresta-celular.svg');
+  }
+  [data-backdrop='encontro-das-aguas'] {
+    --backdrop-image: url('../assets/fundos/encontro-das-aguas-celular.svg');
+  }
+  [data-backdrop='galaxia'] {
+    --backdrop-image: url('../assets/fundos/galaxia-celular.svg');
+  }
+  [data-backdrop='por-do-sol'] {
+    --backdrop-image: url('../assets/fundos/por-do-sol-celular.svg');
+  }
+  [data-backdrop='grafite'] {
+    --backdrop-image: url('../assets/fundos/grafite-celular.svg');
+  }
+}
+/* Imagem do usuário: pode ser clara, então a camada escura é mais forte. */
+[data-backdrop='custom'] {
+  --backdrop-base: #0c1210;
+  --backdrop-shade: rgb(6 12 10 / 0.75);
+  --backdrop-position: center;
+}
+[data-backdrop]:not([data-backdrop='manaus']) .sky {
+  /* Altura fixa: no celular, a imagem não muda de tamanho quando a barra do navegador some. */
+  bottom: auto;
+  height: 100lvh;
+  background:
+    linear-gradient(var(--backdrop-shade, rgb(0 0 0 / 0.36)) 0 0),
+    var(--backdrop-image, none) var(--backdrop-position, center bottom) / cover no-repeat,
+    var(--backdrop-base);
+}
+/* Cidade, boto, estrelas e chuva pertencem ao fundo de Manaus. */
+[data-backdrop]:not([data-backdrop='manaus']) .sky > i {
+  display: none;
+}
+
 /* ---------- Painel (display compartilhado, tela cheia) ---------- */
 /* Escala única baseada no menor lado da tela: o mesmo layout serve TV 1080p, 4K e monitores. */
 body.is-display {
   --u: min(1vw, 1.78vh);
   overflow: hidden;
-  background: var(--sky-base);
+  background: var(--backdrop-base);
 }
 body.is-display .app {
   display: block;
@@ -1465,7 +1668,7 @@ body.is-display .view {
 
 /* ---------- Início (mesmo visual do painel, com menu e uso pessoal) ---------- */
 body.is-home {
-  background: var(--sky-base);
+  background: var(--backdrop-base);
 }
 body.is-home .sidebar {
   background: rgba(0, 20, 10, 0.28);
@@ -2160,7 +2363,7 @@ body.is-home .home.home--pc .ring {
 
 @media (max-width: 720px) {
   body.is-home .sidebar {
-    background: var(--sky-base);
+    background: var(--backdrop-base);
   }
   body.is-home .view {
     padding: 16px 16px calc(92px + env(safe-area-inset-bottom));

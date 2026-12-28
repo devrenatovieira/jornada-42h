@@ -1,8 +1,8 @@
-// Camada IndexedDB (Jornada42hDB v2) e migração a partir da v1.
+// Camada IndexedDB (Jornada42hDB v3) e migração a partir da v1.
 import { test, expect } from '@playwright/test';
 import { openApp } from './helpers.js';
 
-test('banco v2 com users, history e settings', async ({ page }) => {
+test('banco v3 com users, history, settings e backgrounds', async ({ page }) => {
   await openApp(page);
   const info = await page.evaluate(
     () =>
@@ -16,7 +16,7 @@ test('banco v2 com users, history e settings', async ({ page }) => {
         };
       }),
   );
-  expect(info).toEqual({ version: 2, stores: ['history', 'settings', 'users'], unique: true });
+  expect(info).toEqual({ version: 3, stores: ['backgrounds', 'history', 'settings', 'users'], unique: true });
 });
 
 test('historyRepository: salva, não duplica no mesmo dia, ordena e exclui', async ({ page }) => {
@@ -54,7 +54,7 @@ test('historyRepository: salva, não duplica no mesmo dia, ordena e exclui', asy
   expect(result.limited).toBe(1);
 });
 
-test('migração v1 → v2 preserva perfil, configurações, jornadas e favoritos', async ({ page }) => {
+test('migração v1 → v3 preserva perfil, configurações, jornadas e favoritos', async ({ page }) => {
   // Página do mesmo domínio sem o app, para criar um banco no formato da versão 1.
   await page.goto('/manifest.json');
   await page.evaluate(
@@ -95,7 +95,7 @@ test('migração v1 → v2 preserva perfil, configurações, jornadas e favorito
     const data = await readAllStores();
     return { version: DB_VERSION, history: data.history.map((h) => `${h.date} ${h.entry} ${h.exit}`).sort(), users: data.users.length };
   });
-  expect(migrated.version).toBe(2);
+  expect(migrated.version).toBe(3);
   expect(migrated.users).toBe(1);
   expect(migrated.history).toEqual(['2026-12-09 07:42 17:06', '2026-12-10 07:30 16:54', '2026-12-10 08:00 17:24']);
 
@@ -109,5 +109,5 @@ test('migração v1 → v2 preserva perfil, configurações, jornadas e favorito
         };
       }),
   );
-  expect(stores).toEqual(['history', 'settings', 'users']);
+  expect(stores).toEqual(['backgrounds', 'history', 'settings', 'users']);
 });

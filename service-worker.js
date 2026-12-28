@@ -6,7 +6,7 @@
  * Ao alterar qualquer arquivo da aplicação, incremente CACHE_VERSION.
  * O teste tests/unit/precache.test.js garante que todo arquivo da aplicação esteja nesta lista.
  */
-const CACHE_VERSION = 'v2.12.0';
+const CACHE_VERSION = 'v2.13.0';
 const CACHE_NAME = `jornada42h-${CACHE_VERSION}`;
 
 const PRECACHE_URLS = [
@@ -25,25 +25,41 @@ const PRECACHE_URLS = [
   './assets/manaus.svg',
   './assets/manaus-luzes.svg',
   './assets/boto.svg',
+  './assets/fundos/aurora.svg',
+  './assets/fundos/aurora-celular.svg',
+  './assets/fundos/floresta.svg',
+  './assets/fundos/floresta-celular.svg',
+  './assets/fundos/encontro-das-aguas.svg',
+  './assets/fundos/encontro-das-aguas-celular.svg',
+  './assets/fundos/galaxia.svg',
+  './assets/fundos/galaxia-celular.svg',
+  './assets/fundos/por-do-sol.svg',
+  './assets/fundos/por-do-sol-celular.svg',
+  './assets/fundos/grafite.svg',
+  './assets/fundos/grafite-celular.svg',
   './assets/brand/transire.png',
   './assets/brand/amazonas-inovare.png',
   './assets/brand/zire.mp4',
   './src/theme-boot.js',
   './src/app.js',
   './src/router.js',
+  './src/core/backgrounds.js',
   './src/core/calculations.js',
   './src/core/day-colors.js',
   './src/core/moon.js',
   './src/core/sun.js',
   './src/core/validation.js',
+  './src/database/backgroundsRepository.js',
   './src/database/db.js',
   './src/database/historyRepository.js',
   './src/database/settingsRepository.js',
   './src/database/usersRepository.js',
+  './src/services/background.js',
   './src/services/backup.js',
   './src/services/theme.js',
   './src/services/reminders.js',
   './src/services/weather.js',
+  './src/ui/background-picker.js',
   './src/ui/dialog.js',
   './src/ui/display-parts.js',
   './src/ui/dom.js',

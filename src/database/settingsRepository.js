@@ -1,5 +1,6 @@
-/** Configurações (store "settings"): tema, janela de horário de entrada e adiantamento do relógio do ponto. */
+/** Configurações (store "settings"): tema, fundo, janela de horário de entrada e adiantamento do relógio do ponto. */
 import { db, STORES, DatabaseError, nowISO } from './db.js';
+import { LIVE_BACKGROUND } from '../core/backgrounds.js';
 import { DEFAULT_WINDOW } from '../core/calculations.js';
 import { validateEntryWindow } from '../core/validation.js';
 
@@ -25,6 +26,16 @@ export async function getTheme() {
 /** @param {'light' | 'dark'} theme */
 export function saveTheme(theme) {
   return update({ theme });
+}
+
+/** Fundo escolhido: tema do sistema ou id de uma imagem do usuário. @returns {Promise<string>} */
+export async function getBackground() {
+  return (await read())?.background ?? LIVE_BACKGROUND;
+}
+
+/** @param {string} background */
+export function saveBackground(background) {
+  return update({ background });
 }
 
 /**

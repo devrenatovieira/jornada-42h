@@ -5,13 +5,14 @@
  */
 
 export const DB_NAME = 'Jornada42hDB';
-/** v1: users, journeys, favorites, settings · v2: users, history, settings (dados da v1 migrados). */
-export const DB_VERSION = 2;
+/** v1: users, journeys, favorites, settings · v2: users, history, settings (dados da v1 migrados) · v3: + backgrounds. */
+export const DB_VERSION = 3;
 
 export const STORES = Object.freeze({
   users: 'users',
   history: 'history',
   settings: 'settings',
+  backgrounds: 'backgrounds',
 });
 
 const ALL_STORES = Object.freeze(Object.values(STORES));
@@ -48,6 +49,9 @@ function upgradeSchema(db, tx, oldVersion) {
     // Mesma entrada no mesmo dia = uma única consulta (atualizada), sem duplicidade.
     history.createIndex('dateEntry', ['date', 'entry'], { unique: true });
     if (oldVersion === 1) migrateFromV1(db, tx, history);
+  }
+  if (oldVersion < 3) {
+    db.createObjectStore(STORES.backgrounds, { keyPath: 'id' }).createIndex('createdAt', 'createdAt');
   }
 }
 

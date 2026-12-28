@@ -1,13 +1,16 @@
-/** Configurações: nome, horário de entrada, relógio do ponto, tema, exportação JSON e limpeza dos dados. */
+/** Configurações: nome, horário de entrada, relógio do ponto, tema, fundo, exportação JSON e limpeza dos dados. */
 import { getProfile, saveName } from '../database/usersRepository.js';
 import { listHistory } from '../database/historyRepository.js';
 import { MAX_CLOCK_OFFSET, getClockOffset, getTheme, saveClockOffset, saveTheme, getEntryWindow, saveEntryWindow } from '../database/settingsRepository.js';
 import { DEFAULT_WINDOW, LATEST_POSSIBLE_ENTRY, generateScheduleTable, pontoTime, toISODate } from '../core/calculations.js';
 import { readAllStores, clearAllStores } from '../database/db.js';
 import { buildBackup, backupFileName, downloadJson } from '../services/backup.js';
+import { LIVE_BACKGROUND } from '../core/backgrounds.js';
+import { applyBackground } from '../services/background.js';
 import { scheduleExitReminders } from '../services/reminders.js';
 import { applyTheme, clearThemeCache } from '../services/theme.js';
 import { icon, escapeHtml } from '../ui/dom.js';
+import { mountBackgroundPicker } from '../ui/background-picker.js';
 import { confirmDialog } from '../ui/dialog.js';
 import { toast, errorMessage } from '../ui/toast.js';
 
@@ -74,6 +77,12 @@ export async function renderSettings(container) {
     </section>
 
     <section class="card">
+      <h2>Fundo</h2>
+      <p class="muted">Aparece no Início, no modo PC e no painel. Suas imagens (JPG, PNG ou WebP) ficam só neste aparelho e são escurecidas para o texto continuar legível.</p>
+      <div class="backdrop-picker" data-testid="background-picker"></div>
+    </section>
+
+    <section class="card">
       <h2>Dados</h2>
       <p class="muted">Exporte uma cópia em JSON antes de limpar o navegador ou trocar de aparelho.</p>
       <div class="actions">
@@ -82,6 +91,8 @@ export async function renderSettings(container) {
       </div>
       <p class="privacy">${icon('lock', 14)} Sem servidores, sem login, sem rastreamento.</p>
     </section>`;
+
+  await mountBackgroundPicker(/** @type {HTMLElement} */ (container.querySelector('.backdrop-picker')));
 
   container.querySelector('form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -164,7 +175,7 @@ export async function renderSettings(container) {
   container.querySelector('[data-clear]')?.addEventListener('click', async () => {
     const ok = await confirmDialog({
       title: 'Apagar todos os dados?',
-      message: 'Nome, histórico e configurações serão removidos deste dispositivo. Esta ação não pode ser desfeita.',
+      message: 'Nome, histórico, configurações e suas imagens de fundo serão removidos deste dispositivo. Esta ação não pode ser desfeita.',
       confirmLabel: 'Apagar tudo',
     });
     if (!ok) return;
@@ -172,6 +183,7 @@ export async function renderSettings(container) {
       await clearAllStores();
       clearThemeCache();
       applyTheme('system');
+      await applyBackground(LIVE_BACKGROUND);
       toast('Todos os dados foram apagados.');
       await renderSettings(container);
     } catch (error) {

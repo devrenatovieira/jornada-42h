@@ -17,7 +17,7 @@ Quatro áreas, nada além disso:
 | **Início** | Mesmo visual do painel, para uso pessoal: a chegada fica **fixa** no horário informado (digitado ou por **Cheguei agora**). Saudação, resumo (jornada diária 8h24 · intervalo 1h · semanal 42h), **saída em destaque**, o **timer regressivo em círculo** até o fim do turno (na última hora ele recomeça cheio e conta só os minutos; o arco encolhe, os traços marcam os segundos as cores acompanham a hora do dia e, dentro dele, uma janela mostra o céu de Manaus: sol no lugar real do dia, Lua na fase real, nuvens, chuva, rio Negro e floresta) e as últimas consultas. O botão no canto do cabeçalho abre em **tela cheia**, sem o menu (Esc ou o mesmo botão para sair; não aparece no iPhone, que não permite). |
 | **Tabela** | Todas as entradas da janela configurada (91 no padrão 07:00–08:30) com a saída de cada uma. Pesquisa e botão de copiar. |
 | **Histórico** | Consultas salvas (data, entrada, saída prevista), com exclusão. |
-| **Configurações** | Nome, horário de entrada (início e limite), **minutos de adiantamento do relógio do ponto** (o app todo passa a usar a hora do ponto; vale por aparelho, inclusive no display), tema claro/escuro, exportação em JSON e limpeza dos dados (com confirmação). |
+| **Configurações** | Nome, horário de entrada (início e limite), **minutos de adiantamento do relógio do ponto** (o app todo passa a usar a hora do ponto; vale por aparelho, inclusive no display), tema claro/escuro, **fundo** (6 temas ou até 3 imagens suas), exportação em JSON e limpeza dos dados (com confirmação). |
 
 **Consultas são salvas automaticamente** no histórico: ao pressionar Enter, ao tocar numa consulta recente ou após ~1 segundo sem alterar o horário. A mesma entrada consultada no mesmo dia não duplica — o registro volta ao topo.
 
@@ -47,6 +47,15 @@ No Início, no modo PC e no painel, as cores do fundo mudam aos poucos ao longo 
 - `GET /api/weather` lê o METAR dos aeroportos SBEG e SBMN em aviationweather.gov (gratuito, sem chave): é observação real, normalmente de hora em hora, com boletins extras quando o tempo muda. O app consulta a cada 3 minutos.
 - Chuva em um bairro que não alcance os aeroportos pode não aparecer. Sem internet ou sem dados, fica só a cor da hora.
 - No servidor local (`npm start`) não há tempo, só as cores da hora.
+
+## Escolha do fundo
+
+Em **Configurações → Fundo**, o fundo de Manaus (padrão, descrito acima) pode ser trocado no Início, no modo PC e no painel. A escolha vale por aparelho.
+
+- **6 temas do sistema:** Aurora, Floresta, Encontro das Águas, Galáxia, Pôr do sol e Grafite. Ilustrações próprias em `assets/fundos/`: `<id>.svg` para telas deitadas e `<id>-celular.svg` para celular e telas em pé.
+- **Até 3 imagens do usuário** (JPG, PNG ou WebP, até 30 MB): são reduzidas para no máximo 2560 px, guardadas só no IndexedDB do aparelho e escurecidas para o texto continuar legível. Não entram no backup em JSON.
+- Para criar outro tema: as duas ilustrações, um item em `src/core/backgrounds.js`, as regras `[data-backdrop='<id>']` em `css/app.css` e os arquivos no pré-cache do Service Worker.
+- A janela do céu dentro do timer continua mostrando o céu real de Manaus em qualquer fundo.
 
 ## Lembretes de saída (notificações)
 
@@ -92,17 +101,18 @@ Abra o app e digite seu horário de entrada. A saída prevista aparece na hora. 
 
 ## Como funciona o IndexedDB
 
-Banco **`Jornada42hDB`**, versão **2**, criado automaticamente no primeiro acesso (`src/database/db.js`).
+Banco **`Jornada42hDB`**, versão **3**, criado automaticamente no primeiro acesso (`src/database/db.js`).
 
 | Store | Conteúdo |
 | --- | --- |
 | `users` | Perfil: nome |
 | `history` | Consultas: `id`, `date` (AAAA-MM-DD), `entry`, `exit`, `createdAt` (ISO UTC). Índice único `[date, entry]` evita duplicidade |
-| `settings` | Tema (`light` / `dark`) |
+| `settings` | Tema (`light` / `dark`), fundo escolhido e demais configurações |
+| `backgrounds` | Imagens de fundo do usuário: `id`, `name`, `image` (Blob JPEG), `createdAt` |
 
 **Migração da versão 1:** quem já usava a versão anterior não perde nada. Ao abrir a nova versão, as jornadas registradas e os favoritos viram consultas no histórico (data, entrada e saída prevista); nome e tema são mantidos. Os stores antigos (`journeys`, `favorites`) são removidos em seguida.
 
-O `localStorage` guarda só uma cópia do tema, para a página não "piscar" ao abrir.
+O `localStorage` guarda só uma cópia do tema e do fundo escolhido, para a página não "piscar" ao abrir.
 
 > ⚠️ Os dados ficam **somente neste navegador e neste dispositivo**. Exporte um backup antes de limpar o navegador ou trocar de aparelho.
 
@@ -126,7 +136,7 @@ Depois do primeiro carregamento, o Service Worker guarda todos os arquivos e o a
 ```bash
 npm test               # unitários + E2E
 npm run test:unit      # node:test — regras, validação, backup, cache offline
-npm run test:e2e       # Playwright (Chromium real) — UI, IndexedDB, migração v1→v2, persistência, offline
+npm run test:e2e       # Playwright (Chromium real) — UI, IndexedDB, migração até a v3, fundos, persistência, offline
 ```
 
 Sem o Chromium do Playwright instalado: `npx playwright install chromium` ou `PW_CHROMIUM_PATH=/caminho/do/chrome npm run test:e2e`.

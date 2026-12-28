@@ -1,8 +1,9 @@
 /** Ponto de entrada: abre o IndexedDB, aplica o tema, monta a navegação e registra o Service Worker. */
 import { openDatabase } from './database/db.js';
-import { getTheme } from './database/settingsRepository.js';
+import { getBackground, getTheme } from './database/settingsRepository.js';
 import { createRouter } from './router.js';
-import { applyTheme } from './services/theme.js';
+import { applyBackground } from './services/background.js';
+import { applyTheme, updateBarColor } from './services/theme.js';
 import { icon, escapeHtml } from './ui/dom.js';
 import { renderDashboard } from './pages/dashboard.js';
 import { renderTable } from './pages/table.js';
@@ -68,6 +69,7 @@ async function main() {
   try {
     await openDatabase();
     applyTheme(await getTheme());
+    await applyBackground(await getBackground());
   } catch (error) {
     console.error(error);
     view.innerHTML = `<div class="card"><h1>Armazenamento local indisponível</h1>
@@ -82,6 +84,7 @@ async function main() {
     onChange(route) {
       document.body.classList.toggle('is-display', route.path === DISPLAY_PATH);
       document.body.classList.toggle('is-home', route.path === HOME_PATH || route.path === PC_PATH);
+      updateBarColor();
       const navPath = route.path === PC_PATH ? DISPLAY_PATH : route.path;
       document.querySelectorAll('[data-path]').forEach((link) => {
         const active = link.getAttribute('data-path') === navPath;
