@@ -38,9 +38,10 @@ test('modo celular: só o contador; a chegada vem do Início', async ({ browser 
   const before = await count.textContent();
   await page.clock.runFor(3000);
   await expect(count).not.toHaveText(before ?? '');
-  await expect(page.locator('.app :is(input, button, .home__panel, .display__notice, .display__clock, footer):visible')).toHaveCount(0);
+  await expect(page.locator('.app :is(button, a):visible')).toHaveCount(1); // só o de tela cheia
+  await expect(page.locator('.app :is(input, .home__panel, .display__notice, .display__clock, footer):visible')).toHaveCount(0);
 
-  await page.getByRole('link', { name: 'Voltar ao Início' }).tap();
+  await openApp(page);
   await expect(page.locator('.sidebar')).toBeVisible();
   expect(errors).toEqual([]);
   await page.context().close();
@@ -63,7 +64,7 @@ test('modo celular: o contador cabe na tela sem rolar, em pé e deitado', async 
       await expect(page.getByTestId('result-exit')).toBeInViewport({ ratio: 1 });
       expect(await fits(), label).toBe(true);
       const overlap = await page.evaluate(() => {
-        const [a, b, c] = ['.ring', '.home__exit', '.home__back'].map((sel) => /** @type {Element} */ (document.querySelector(sel)).getBoundingClientRect());
+        const [a, b, c] = ['.ring', '.home__exit', '.display__fs'].map((sel) => /** @type {Element} */ (document.querySelector(sel)).getBoundingClientRect());
         const hit = (p, q) => p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom;
         return hit(a, b) || hit(a, c) || hit(b, c);
       });
@@ -115,4 +116,53 @@ test('computador: a saudação completa tem um tamanho só', async ({ page }) =>
   await expect(page.getByTestId('greeting')).toHaveText('Olá! Bem-vindo ao Zire Timer.');
   const sizes = await page.getByTestId('greeting').evaluate((h1) => [h1, h1.querySelector('span')].map((el) => el && getComputedStyle(el).fontSize));
   expect(sizes[0]).toBe(sizes[1]);
+});
+
+test('modo celular: sempre em tela cheia, o botão alterna, um toque volta e o voltar do celular leva ao Início', async ({ browser }) => {
+  const page = await openPhone(browser, [390, 844]);
+  const isFull = () => page.evaluate(() => Boolean(document.fullscreenElement));
+  await openApp(page);
+  await consult(page, '07:42');
+  await page.locator('#nav a', { hasText: 'Modo' }).tap();
+  await page.getByRole('button', { name: /^Celular/ }).tap();
+  await expect(page.locator('.ring')).toBeVisible();
+  await expect.poll(isFull).toBe(true);
+
+  await page.getByRole('button', { name: 'Sair da tela cheia' }).tap();
+  await expect.poll(isFull).toBe(false);
+  await page.locator('.ring').tap();
+  await expect.poll(isFull).toBe(true);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/dashboard$/);
+  await expect.poll(isFull).toBe(false);
+
+  // Do Início já em tela cheia, ela continua no modo celular.
+  await page.getByRole('button', { name: 'Tela cheia', exact: true }).tap();
+  await expect.poll(isFull).toBe(true);
+  await page.evaluate(() => { location.hash = '/celular'; });
+  await expect(page.locator('.ring')).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(await isFull()).toBe(true);
+  await page.context().close();
+});
+
+test('painel no celular: o primeiro toque entra em tela cheia', async ({ browser }) => {
+  const page = await openPhone(browser, [390, 844]);
+  await openApp(page, '/painel');
+  await page.getByRole('button', { name: '7', exact: true }).tap();
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+  await page.context().close();
+});
+
+test('iPhone: sem tela cheia no navegador, o modo celular explica como instalar', async ({ browser }) => {
+  const page = await openPhone(browser, [390, 844]);
+  await page.addInitScript(() => {
+    Object.defineProperty(document, 'fullscreenEnabled', { value: false });
+    Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' });
+  });
+  await openApp(page, '/celular');
+  await expect(page.locator('.home__hint')).toContainText('Adicionar à Tela de Início');
+  await expect(page.locator('.display__fs')).toHaveCount(0);
+  await page.context().close();
 });

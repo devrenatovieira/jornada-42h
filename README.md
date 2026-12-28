@@ -44,7 +44,8 @@ Em **Modo painel** o app pergunta: **Display** (tela compartilhada, acima), **PC
 
 Em **Modo painel** (no celular, **Modo** na barra de baixo) escolha **Celular** (`#/celular`), ou abra **https://jornada-42h.vercel.app/celular**.
 
-- **Só o contador regressivo**, em tela cheia e sem o menu, com a hora da saída junto e o botão de voltar. A chegada é informada no **Início**; sem ela, a tela mostra o atalho **Informar chegada**.
+- **Só o contador regressivo**, em tela cheia e sem o menu, com a hora da saída junto e o botão de tela cheia. Para sair, use o voltar do próprio celular. A chegada é informada no **Início**; sem ela, a tela mostra o atalho **Informar chegada**.
+- **Sempre em tela cheia** (Android): entra ao escolher o modo; se sair ou se o link for aberto direto, volta no próximo toque, porque os navegadores exigem um gesto. O Safari do iPhone não permite: lá, use o app instalado na Tela de Início.
 - O círculo ocupa o espaço de cada aparelho, em pé ou deitado, sem rolagem. Recortes de câmera e a barra de gestos são respeitados (`env(safe-area-inset-*)`).
 - Para instalar: no Android, menu do navegador → **Instalar app**; no iPhone, Compartilhar → **Adicionar à Tela de Início** (necessário também para os lembretes).
 

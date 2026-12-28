@@ -14,8 +14,8 @@ const STATE_URL = '/__reminder-state.json';
 
 /** @typedef {'unsupported' | 'ios-install' | 'denied' | 'off' | 'on'} ReminderStatus */
 
-const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || /** @type {any} */ (navigator).standalone === true;
+export const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+export const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || /** @type {any} */ (navigator).standalone === true;
 
 /** @returns {ReminderStatus} */
 export function reminderStatus() {

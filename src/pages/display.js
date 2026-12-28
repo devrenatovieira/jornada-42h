@@ -245,7 +245,8 @@ export async function renderDisplay(container) {
   document.addEventListener('keydown', onKey);
   const unbindFullscreen = bindFullscreen(root);
   document.addEventListener('visibilitychange', keepAwake);
-  root.addEventListener('pointerdown', enterFullscreenOnce, { once: true });
+  // click, e não pointerdown: no toque, só o fim do toque vale como gesto para a tela cheia.
+  root.addEventListener('click', enterFullscreenOnce, { once: true });
   void keepAwake();
 
   tick();

@@ -1,4 +1,4 @@
-/** Botão de tela cheia compartilhado pelo Início e pelo painel. */
+/** Tela cheia: botão do Início e do painel, e modo celular (sempre em tela cheia). */
 import { icon } from './dom.js';
 
 /** Vazio onde o navegador não permite tela cheia (ex.: iPhone). */
@@ -40,6 +40,23 @@ export function bindFullscreen(root) {
   sync();
   return () => {
     document.removeEventListener('fullscreenchange', sync);
-    void exitFullscreen();
+    // Do Início para o modo celular a tela cheia continua.
+    if (location.hash !== '#/celular') void exitFullscreen();
   };
+}
+
+/**
+ * Modo celular: entra em tela cheia ao abrir (o toque que escolheu o modo ainda vale como gesto) e,
+ * se ela sair (gesto de voltar, link direto), volta no próximo toque. Botões e links cuidam do próprio clique.
+ * @param {HTMLElement} root
+ */
+export function keepFullscreen(root) {
+  if (!document.fullscreenEnabled) return;
+  const enter = () => {
+    if (!document.fullscreenElement) void enterFullscreen();
+  };
+  root.addEventListener('click', (e) => {
+    if (!(/** @type {HTMLElement} */ (e.target).closest('a, button'))) enter();
+  });
+  enter();
 }

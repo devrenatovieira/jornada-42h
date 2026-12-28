@@ -2757,19 +2757,14 @@ body.is-phone .toast-region {
   min-height: 0;
   grid-template-rows: minmax(0, 1fr);
 }
-.home__back {
+.home--phone .display__fs {
   position: absolute;
   top: 0;
-  left: 0;
+  right: 0;
   z-index: 1;
-  display: grid;
-  place-items: center;
   width: 44px;
   height: 44px;
-  border: 1px solid var(--d-line);
   border-radius: 14px;
-  background: var(--d-panel);
-  color: var(--d-text);
 }
 /* O círculo se mede pelo espaço da tela (cqh/cqw): cabe em qualquer aparelho, em pé ou deitado. */
 .home--phone .display__result,
@@ -2792,6 +2787,14 @@ body.is-home .home--phone .ring {
   --ring-size: clamp(150px, min(100cqh - 220px, 100cqw), 620px);
   flex-shrink: 0;
   width: var(--ring-size);
+}
+.home__hint {
+  position: absolute;
+  inset: auto 0 0;
+  font-size: 13px;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--d-muted);
 }
 /* A hora da saída acompanha o contador, sem competir com ele. */
 .home--phone .home__exit {
@@ -3034,7 +3037,7 @@ body.is-home .home--phone .ring {
   }
   .home .ring,
   body.is-home .home.home--pc .ring,
-  :fullscreen body.is-home .home .ring {
+  :fullscreen body.is-home .home:not(.home--phone) .ring {
     --ring-size: clamp(150px, min(100svh - 140px, 25vw), 260px);
     grid-column: 2;
     grid-row: 1 / span 2;
@@ -3078,6 +3081,12 @@ body.is-home .home--phone .ring {
   }
   .home--phone .display__result.is-empty .home__window {
     width: min(80cqh, 36cqw);
+  }
+  .home__hint {
+    left: auto;
+    max-width: 19vw;
+    font-size: 12px;
+    text-align: right;
   }
 }
 /* Deitado e estreito (iPhone SE e parecidos): no Início, a saída fica acima do círculo. */

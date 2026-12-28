@@ -14,9 +14,9 @@ import { createEntryPicker } from '../ui/entry-picker.js';
 import { brandLogos, brandVideo, clock, entryNotice, startBrandVideo, updateClock } from '../ui/display-parts.js';
 import { countdownRing, updateCountdownRing } from '../ui/countdown-ring.js';
 import { skyWindow, updateSkyWindow } from '../ui/sky-window.js';
-import { bindFullscreen, fullscreenButton } from '../ui/fullscreen.js';
+import { bindFullscreen, fullscreenButton, keepFullscreen } from '../ui/fullscreen.js';
 import { toast, errorMessage } from '../ui/toast.js';
-import { reminderStatus, enableReminders, disableReminders, scheduleExitReminders } from '../services/reminders.js';
+import { reminderStatus, enableReminders, disableReminders, isIOS, isStandalone, scheduleExitReminders } from '../services/reminders.js';
 
 /** Tempo sem alterações até a consulta ir para o histórico. */
 const SAVE_DELAY_MS = 1200;
@@ -46,11 +46,18 @@ export async function renderDashboard(container, mode = 'home') {
 
   const resultPanel = '<section class="display__result" data-testid="result" aria-live="polite"></section>';
 
+  /** O iPhone não permite tela cheia no navegador (sem botão), só pelo app instalado. */
+  const installHint = () =>
+    !document.fullscreenEnabled && isIOS() && !isStandalone()
+      ? '<p class="home__hint">Para tela cheia no iPhone: Compartilhar → Adicionar à Tela de Início</p>'
+      : '';
+
   const phoneLayout = () => `
     <div class="home home--phone">
       <h1 class="sr-only">Contagem para a saída</h1>
-      <a href="#/dashboard" class="home__back" aria-label="Voltar ao Início">${icon('arrow-left', 22)}</a>
+      ${fullscreenButton()}
       ${resultPanel}
+      ${installHint()}
     </div>`;
 
   const fullLayout = () => `
@@ -108,7 +115,8 @@ export async function renderDashboard(container, mode = 'home') {
   const root = /** @type {HTMLElement} */ (container.querySelector('.home'));
   const nowBtn = /** @type {HTMLButtonElement | null} */ (root.querySelector('[data-now]'));
   const noticeBox = /** @type {HTMLElement | null} */ (root.querySelector('.display__notice'));
-  if (!phone) startBrandVideo(root);
+  if (phone) keepFullscreen(root);
+  else startBrandVideo(root);
   const unbindFullscreen = bindFullscreen(root);
   const resultBox = /** @type {HTMLElement} */ (container.querySelector('.display__result'));
   const recentBox = /** @type {HTMLElement | null} */ (container.querySelector('[data-recent]'));
