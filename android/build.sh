@@ -6,8 +6,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION_CODE=1
-VERSION_NAME=1.0.0
+VERSION_CODE=2
+VERSION_NAME=1.0.1
 APP_URL=https://jornada-42h.vercel.app/
 OUT=../downloads/zire-timer.apk
 DEBUG=()
