@@ -39,6 +39,7 @@ public final class TimerWidget extends AppWidgetProvider {
             case Intent.ACTION_TIME_CHANGED:
             case Intent.ACTION_TIMEZONE_CHANGED:
             case Intent.ACTION_MY_PACKAGE_REPLACED:
+            case Intent.ACTION_BOOT_COMPLETED:
                 refresh(context);
                 break;
             default:
@@ -68,6 +69,7 @@ public final class TimerWidget extends AppWidgetProvider {
         // O widget pode estar desatualizado na tela: só vale dentro da janela e sem chegada hoje.
         if (shift.phase(Instant.now(), ZoneId.systemDefault()) == Shift.Phase.OPEN) {
             store.save(shift.arrive(Instant.now(), ZoneId.systemDefault()), true);
+            ExitReminder.schedule(context);
         }
         refresh(context);
     }

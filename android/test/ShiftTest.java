@@ -37,6 +37,20 @@ public final class ShiftTest {
         equal(ahead.exitLabel(), "17:06");
         equal(ahead.exit(ZONE), at("17:01"));
 
+        // Avisos de saída: 10, 5, 2 e 1 minuto antes e na hora.
+        equal(shift.nextReminder(at("08:00"), ZONE), at("16:56"));
+        equal(shift.nextReminder(at("16:56"), ZONE), at("17:01"));
+        equal(shift.nextReminder(at("17:01"), ZONE), at("17:04"));
+        equal(shift.nextReminder(at("17:04"), ZONE), at("17:05"));
+        equal(shift.nextReminder(at("17:05"), ZONE), at("17:06"));
+        equal(shift.nextReminder(at("17:06"), ZONE) == null, true);
+        equal(none.nextReminder(at("08:00"), ZONE) == null, true);
+        equal(ahead.nextReminder(at("08:00"), ZONE), at("16:51"));
+        equal(shift.minutesLeft(at("16:56").plusMillis(300), ZONE), 10);
+        equal(shift.minutesLeft(at("17:06").plusMillis(300), ZONE), 0);
+        equal(shift.minutesLeft(at("17:40"), ZONE), -34);
+        equal(none.minutesLeft(at("17:00"), ZONE), Integer.MAX_VALUE);
+
         rejects("2026-12-28", "7:42", "07:00", "08:30", 0);
         rejects("28/12/2026", "07:42", "07:00", "08:30", 0);
         rejects("2026-12-28", "07:42", "09:00", "08:30", 0);

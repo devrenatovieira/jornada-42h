@@ -9,7 +9,7 @@ import { LIVE_BACKGROUND } from '../core/backgrounds.js';
 import { applyBackground } from '../services/background.js';
 import { scheduleExitReminders } from '../services/reminders.js';
 import { applyTheme, clearThemeCache } from '../services/theme.js';
-import { APK_URL, androidApp, canGetAndroidApp, syncWidget } from '../services/widget.js';
+import { APK_URL, APK_VERSION, androidApp, apkUpdateUrl, appOutdated, canGetAndroidApp, syncWidget } from '../services/widget.js';
 import { icon, escapeHtml } from '../ui/dom.js';
 import { mountBackgroundPicker } from '../ui/background-picker.js';
 import { confirmDialog } from '../ui/dialog.js';
@@ -22,13 +22,22 @@ function widgetCard() {
       <h2>Widget na tela inicial</h2>
       <p class="muted">Mostra quanto falta para a saída sem abrir o app. A chegada informada no Início aparece lá, e o botão “Cheguei agora” do widget aparece aqui.</p>
       <div class="actions"><button type="button" class="btn btn--primary" data-add-widget>${icon('plus', 16)} Adicionar widget</button></div>
+    </section>
+    <section class="card" data-testid="app-version">
+      <h2>Versão do app</h2>
+      ${
+        appOutdated()
+          ? `<p class="muted">Instalada: ${escapeHtml(androidApp()?.version?.() ?? 'anterior à 1.1.0')}. Há uma versão nova: <strong>${APK_VERSION}</strong>. Instale por cima, sem desinstalar, para não perder o histórico.</p>
+      <div class="actions"><a class="btn btn--primary" href="${apkUpdateUrl()}">${icon('download', 16)} Baixar versão ${APK_VERSION}</a></div>`
+          : `<p class="muted">${escapeHtml(androidApp()?.version?.() ?? '')} (a mais nova).</p>`
+      }
     </section>`;
   }
   if (!canGetAndroidApp()) return '';
   return `<section class="card" data-testid="widget-card">
-      <h2>Widget para Android</h2>
-      <p class="muted">Instale o app para ter o contador da saída na tela inicial do celular. O Android vai pedir para permitir a instalação de fora da Play Store. O app começa sem o histórico deste navegador.</p>
-      <div class="actions"><a class="btn btn--primary" href="${APK_URL}" download>${icon('download', 16)} Baixar app (APK)</a></div>
+      <h2>App para Android</h2>
+      <p class="muted">Versão <strong>${APK_VERSION}</strong>. Instale o app para ter o contador da saída na tela inicial do celular e os avisos de saída. O Android vai pedir para permitir a instalação de fora da Play Store. O app começa sem o histórico deste navegador.</p>
+      <div class="actions"><a class="btn btn--primary" href="${APK_URL}" download>${icon('download', 16)} Baixar app ${APK_VERSION} (APK)</a></div>
     </section>`;
 }
 

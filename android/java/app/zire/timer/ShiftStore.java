@@ -33,6 +33,22 @@ final class ShiftStore {
                 .apply();
     }
 
+    /** Lembretes de saída: ligados até a pessoa desativar. */
+    boolean remindersOn() {
+        return prefs.getBoolean("reminders", true);
+    }
+
+    void setReminders(boolean on) {
+        prefs.edit().putBoolean("reminders", on).apply();
+    }
+
+    /** true só na primeira vez: a permissão de notificações é pedida sozinha uma vez. */
+    boolean shouldAskPermission() {
+        if (prefs.getBoolean("asked", false)) return false;
+        prefs.edit().putBoolean("asked", true).apply();
+        return true;
+    }
+
     boolean isPending() {
         return prefs.getBoolean("pending", false);
     }

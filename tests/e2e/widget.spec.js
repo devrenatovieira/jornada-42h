@@ -1,11 +1,12 @@
 // Ponte com o widget do app Android (window.ZireAndroid) e oferta do APK.
 import { test, expect } from '@playwright/test';
 import { openApp, trackErrors, consult } from './helpers.js';
+import { APK_VERSION } from '../../src/services/widget.js';
 
 /** Simula o app: guarda a chegada como o lado Android (ShiftStore) e registra o que a página envia. */
-async function fakeApp(page, { arrival = '', pending = false } = {}) {
+async function fakeApp(page, { arrival = '', pending = false, version = APK_VERSION, reminders = 'on' } = {}) {
   await page.clock.install({ time: new Date('2026-12-28T08:00:00') });
-  await page.addInitScript((initial) => {
+  await page.addInitScript(({ version, reminders, ...initial }) => {
     const calls = { shifts: [], pinned: 0, files: [] };
     const load = () => JSON.parse(sessionStorage.getItem('native') ?? JSON.stringify(initial));
     const save = (state) => sessionStorage.setItem('native', JSON.stringify(state));
@@ -23,9 +24,18 @@ async function fakeApp(page, { arrival = '', pending = false } = {}) {
         },
         addWidget: () => { calls.pinned += 1; return true; },
         saveJson: (name, content) => calls.files.push([name, content]),
+        // O app 1.0 não tinha estes.
+        ...(version !== '1.0' && {
+          version: () => version,
+          reminders: () => reminders,
+          setReminders: (on) => {
+            reminders = on ? 'on' : 'off';
+            setTimeout(() => window.dispatchEvent(new Event('zire-reminders')));
+          },
+        }),
       },
     });
-  }, { arrival, pending });
+  }, { arrival, pending, version, reminders });
 }
 const lastShift = (page) => page.evaluate(() => window.calls.shifts.at(-1));
 
@@ -36,7 +46,7 @@ test('widget: a chegada do Início vai para o widget, e excluir no histórico a 
   await expect.poll(() => lastShift(page)).toEqual(['2026-12-28', '', '07:00', '08:30', 0]);
   await consult(page, '07:42');
   await expect.poll(() => lastShift(page)).toEqual(['2026-12-28', '07:42', '07:00', '08:30', 0]);
-  await expect(page.getByTestId('reminders')).toContainText(/widget|notificação/);
+  await expect(page.getByTestId('reminders')).toContainText('na hora da saída das 17:06, mesmo com o app fechado');
 
   await page.locator('#nav a', { hasText: 'Histórico' }).click();
   await page.locator('[data-delete]').click();
@@ -99,6 +109,7 @@ test('widget: o APK só é oferecido no Android, e baixa pelo Service Worker sem
   await phone.evaluate(() => navigator.serviceWorker.ready);
   await phone.reload();
   await expect(phone.locator('body')).toHaveAttribute('data-ready', 'true');
+  await expect(phone.getByTestId('widget-card')).toContainText(`Versão ${APK_VERSION}`);
   const [download] = await Promise.all([phone.waitForEvent('download'), phone.getByRole('link', { name: /Baixar app/ }).tap()]);
   expect(download.suggestedFilename()).toBe('zire-timer.apk');
   const head = await phone.evaluate(async () => {
@@ -151,4 +162,31 @@ test('contador: parado com a tela oculta e certo ao voltar', async ({ page }) =>
   await expect(time).toHaveText(before);
   await setVisibility('visible');
   await expect(time).not.toHaveText(before);
+});
+
+test('app Android: lembretes pedem a permissão, ligam e desligam pelo próprio app, mesmo sem internet', async ({ page, context }) => {
+  await fakeApp(page, { arrival: '07:42', pending: true, reminders: 'denied' });
+  await openApp(page);
+  await context.setOffline(true);
+  const box = page.getByTestId('reminders');
+  await expect(box).toContainText('Falta permitir as notificações');
+  await box.getByRole('button', { name: 'Permitir notificações' }).click();
+  await expect(box).toContainText('saída das 17:06');
+  await box.getByRole('button', { name: 'Desativar' }).click();
+  await expect(box.getByRole('button', { name: 'Avisar na saída' })).toBeVisible();
+});
+
+test('app Android: o antigo oferece a versão nova; o atual mostra a sua', async ({ page }) => {
+  await fakeApp(page, { version: '1.0' });
+  await openApp(page);
+  const link = page.getByTestId('reminders').getByRole('link', { name: `Baixar versão ${APK_VERSION}` });
+  await expect(link).toHaveAttribute('href', /^http:.*\/downloads\/zire-timer\.apk$/);
+  await openApp(page, '/configuracoes');
+  await expect(page.getByTestId('app-version')).toContainText(`Há uma versão nova: ${APK_VERSION}`);
+});
+
+test('app Android: na versão atual não pede atualização', async ({ page }) => {
+  await fakeApp(page);
+  await openApp(page, '/configuracoes');
+  await expect(page.getByTestId('app-version')).toContainText(`${APK_VERSION} (a mais nova)`);
 });

@@ -53,13 +53,14 @@ O **Início** e as demais páginas também se adaptam: o teclado fecha sozinho c
 
 ## App Android com widget
 
-APK em **https://jornada-42h.vercel.app/downloads/zire-timer.apk** (também em **Configurações → Widget para Android**, só no Android 8 ou mais novo). O app abre este mesmo site, então as mudanças do site chegam sem reinstalar; só o widget e a ponte exigem APK novo.
+APK em **https://jornada-42h.vercel.app/downloads/zire-timer.apk** (também em **Configurações → App para Android**, com o número da versão, só no Android 8 ou mais novo). O app abre este mesmo site, então as mudanças do site chegam sem reinstalar; só o widget e a ponte exigem APK novo.
 
 - **Widget** redimensionável: contador regressivo ao vivo com o círculo e a hora da saída; em uma linha de altura vira uma faixa. Sem chegada hoje, mostra **Cheguei agora** (06:55–08:30 no padrão). No fim, "Turno finalizado"; no dia seguinte, recomeça.
 - **Sincronia** (`src/services/widget.js` ↔ `window.ZireAndroid`): a chegada informada no Início vai para o widget e a marcada no widget entra no Início ao abrir o app. Janela de entrada e minutos do relógio do ponto também valem no widget.
 - **Bateria:** no app o cenário fica parado, o vídeo do logo toca uma vez e o tempo é consultado a cada 15 min (`.is-eco` em `css/app.css` e `androidApp()`). O contador para com a tela oculta. O widget redesenha o círculo a cada 15 min, sem acordar o aparelho; não crie animação infinita que rode no app.
-- O histórico do app é separado do histórico do navegador. Lembretes por notificação só funcionam no navegador.
-- **Gerar:** `android/build.sh` (sem Gradle; JDK 17+ e SDK com `platforms;android-35` e `build-tools;35.0.0`). Testa as regras em Java, compila e assina em `downloads/zire-timer.apk`. A cada versão, aumente `VERSION_CODE` e `VERSION_NAME`. Para testar contra o servidor local: `android/build.sh --debug http://localhost:4173/ /tmp/teste.apk` e `adb reverse tcp:4173 tcp:4173`.
+- O histórico do app é separado do histórico do navegador.
+- **Lembretes de saída** nativos (`ExitReminder.java`): alarmes do Android 10, 5, 2 e 1 minuto antes e na hora, sem internet, com o app fechado e refeitos ao reiniciar o aparelho. Vêm ligados; no Android 13+ o app pede a permissão na primeira abertura.
+- **Gerar:** `android/build.sh` (sem Gradle; JDK 17+ e SDK com `platforms;android-35` e `build-tools;35.0.0`). Testa as regras em Java, compila e assina em `downloads/zire-timer.apk`. A cada versão, aumente `VERSION_CODE` e `VERSION_NAME` e repita o número em `APK_VERSION` (`src/services/widget.js`) e em `vercel.json` (um teste confere); quem tem o app antigo vê o aviso de atualização. Para testar contra o servidor local: `android/build.sh --debug http://localhost:4173/ /tmp/teste.apk` e `adb reverse tcp:4173 tcp:4173`.
 - **Chave de assinatura:** `~/.android/zire-timer.jks` e `zire-timer.pass`, fora do git. Sem ela não dá para atualizar o app de quem já instalou: mantenha um backup seguro.
 
 ## Fundo conforme a hora e o tempo

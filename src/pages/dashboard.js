@@ -16,7 +16,7 @@ import { countdownRing, updateCountdownRing } from '../ui/countdown-ring.js';
 import { skyWindow, updateSkyWindow } from '../ui/sky-window.js';
 import { bindFullscreen, fullscreenButton, keepFullscreen } from '../ui/fullscreen.js';
 import { toast, errorMessage } from '../ui/toast.js';
-import { androidApp, syncWidget } from '../services/widget.js';
+import { APK_VERSION, androidApp, apkUpdateUrl, syncWidget } from '../services/widget.js';
 import { reminderStatus, enableReminders, disableReminders, isIOS, isStandalone, scheduleExitReminders } from '../services/reminders.js';
 
 /** Tempo sem alterações até a consulta ir para o histórico. */
@@ -223,23 +223,29 @@ export async function renderDashboard(container, mode = 'home') {
   function renderReminders() {
     if (!remindersBox) return;
     const status = reminderStatus();
+    const place = androidApp() ? 'app' : 'site';
     const text = {
       on: remindedExit
-        ? `Você será avisado 10, 5, 2 e 1 minuto antes e na hora da saída das <strong>${remindedExit}</strong>, mesmo com o site fechado.`
-        : 'Ativos: ao consultar seu horário, você recebe avisos 10, 5, 2 e 1 minuto antes e na hora da saída, mesmo com o site fechado.',
-      off: 'Receba uma notificação 10, 5, 2 e 1 minuto antes e na hora de bater o ponto de saída, mesmo com o site fechado.',
-      denied: 'As notificações estão bloqueadas neste navegador. Libere nas configurações do site para receber os avisos.',
+        ? `Você será avisado 10, 5, 2 e 1 minuto antes e na hora da saída das <strong>${remindedExit}</strong>, mesmo com o ${place} fechado.`
+        : `Ativos: ao consultar seu horário, você recebe avisos 10, 5, 2 e 1 minuto antes e na hora da saída, mesmo com o ${place} fechado.`,
+      off: `Receba uma notificação 10, 5, 2 e 1 minuto antes e na hora de bater o ponto de saída, mesmo com o ${place} fechado.`,
+      denied: androidApp()
+        ? 'Falta permitir as notificações do Zire Timer para receber os avisos de saída.'
+        : 'As notificações estão bloqueadas neste navegador. Libere nas configurações do site para receber os avisos.',
+      'app-update': `Atualize o app para a versão ${APK_VERSION} para receber os avisos de saída.`,
       'ios-install': 'No iPhone, toque em Compartilhar → <strong>Adicionar à Tela de Início</strong> e abra o app por lá para receber os avisos.',
-      unsupported: androidApp()
-        ? 'Os avisos funcionam pelo site no navegador (Chrome). Aqui no app, acompanhe pelo widget.'
-        : 'Este navegador não permite notificações de lembrete.',
+      unsupported: 'Este navegador não permite notificações de lembrete.',
     }[status];
     const action =
       status === 'on'
         ? `<button type="button" class="btn btn--ghost" data-reminders="off">${icon('bell-off', 16)} Desativar</button>`
         : status === 'off'
           ? `<button type="button" class="btn btn--primary" data-reminders="on">${icon('bell', 16)} Avisar na saída</button>`
-          : '';
+          : status === 'denied' && androidApp()
+            ? `<button type="button" class="btn btn--primary" data-reminders="on">${icon('bell', 16)} Permitir notificações</button>`
+            : status === 'app-update'
+              ? `<a class="btn btn--primary" href="${apkUpdateUrl()}">${icon('download', 16)} Baixar versão ${APK_VERSION}</a>`
+              : '';
     remindersBox.innerHTML = `
       <div class="reminders__text">
         <h2>${icon(status === 'on' ? 'bell-ring' : 'bell', 18)} Lembretes de saída</h2>
@@ -250,7 +256,7 @@ export async function renderDashboard(container, mode = 'home') {
 
   /** Agenda os avisos da saída de hoje (só se os lembretes estiverem ativos e ainda não agendados). @param {string} entry */
   async function remind(entry) {
-    if (!navigator.onLine) return; // retoma no evento "online"
+    if (!navigator.onLine && !androidApp()) return; // retoma no evento "online"
     try {
       const scheduled = await scheduleExitReminders(entry);
       remindedExit = scheduled?.exitLabel ?? null;
@@ -302,6 +308,11 @@ export async function renderDashboard(container, mode = 'home') {
   };
   resumeReminders();
   window.addEventListener('online', resumeReminders);
+  const appRemindersChanged = () => {
+    renderReminders();
+    resumeReminders();
+  };
+  window.addEventListener('zire-reminders', appRemindersChanged);
   nowBtn?.addEventListener('click', () => {
     const state = displayState(pontoNow(), entryWindow);
     if (state.phase !== 'open') return;
@@ -356,6 +367,7 @@ export async function renderDashboard(container, mode = 'home') {
     document.removeEventListener('visibilitychange', update);
     unbindFullscreen();
     window.removeEventListener('online', resumeReminders);
+    window.removeEventListener('zire-reminders', appRemindersChanged);
     void persist();
   };
 }

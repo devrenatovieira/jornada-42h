@@ -8,6 +8,8 @@ import { listHistory, saveQuery } from '../database/historyRepository.js';
 import { getClockOffset, getEntryWindow } from '../database/settingsRepository.js';
 
 export const APK_URL = './downloads/zire-timer.apk';
+/** Versão do APK publicado: a mesma de android/build.sh. */
+export const APK_VERSION = '1.1.0';
 
 /**
  * @typedef {object} AndroidBridge
@@ -17,10 +19,25 @@ export const APK_URL = './downloads/zire-timer.apk';
  * @property {(date: string, entry: string, min: string, max: string, offset: number) => void} setShift
  * @property {() => boolean} addWidget
  * @property {(name: string, content: string) => void} saveJson
+ * @property {() => string} [version] a partir do app 1.1.0, como os dois abaixo
+ * @property {() => 'on' | 'off' | 'denied'} [reminders]
+ * @property {(on: boolean) => void} [setReminders]
  */
 
 /** @returns {AndroidBridge | undefined} */
 export const androidApp = () => /** @type {any} */ (window).ZireAndroid;
+
+/** Dentro do app: a versão instalada é mais antiga que a publicada? */
+export function appOutdated() {
+  const app = androidApp();
+  return Boolean(app) && (app?.version?.() ?? '1.0').localeCompare(APK_VERSION, undefined, { numeric: true }) < 0;
+}
+
+/**
+ * Endereço do APK novo para quem está dentro do app: o WebView não baixa arquivos, e o app entrega ao navegador
+ * tudo que não começa com o https do site. O navegador volta para https sozinho.
+ */
+export const apkUpdateUrl = () => `http://${location.host}/downloads/zire-timer.apk`;
 
 /** Android no navegador: dá para oferecer o app. */
 export const canGetAndroidApp = () => !androidApp() && /Android/.test(navigator.userAgent);

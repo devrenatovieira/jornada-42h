@@ -6,8 +6,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION_CODE=3
-VERSION_NAME=1.0.2
+VERSION_CODE=4
+VERSION_NAME=1.1.0 # a mesma em src/services/widget.js e vercel.json (tests/unit/apk-version.test.js confere)
 APP_URL=https://jornada-42h.vercel.app/
 OUT=../downloads/zire-timer.apk
 DEBUG=()
@@ -45,7 +45,7 @@ fi
 aapt2 compile --dir res -o "$WORK/res.zip"
 aapt2 link -o "$WORK/base.apk" -I "$PLATFORM" --manifest "$MANIFEST" --java "$WORK/gen" "${DEBUG[@]}" \
   --min-sdk-version 26 --target-sdk-version 34 --version-code $VERSION_CODE --version-name $VERSION_NAME "$WORK/res.zip"
-printf 'package app.zire.timer;\n\nfinal class Config {\n    static final String APP_URL = "%s";\n}\n' "$APP_URL" > "$WORK/gen/app/zire/timer/Config.java"
+printf 'package app.zire.timer;\n\nfinal class Config {\n    static final String APP_URL = "%s";\n    static final String VERSION = "%s";\n}\n' "$APP_URL" "$VERSION_NAME" > "$WORK/gen/app/zire/timer/Config.java"
 
 javac -Xlint:all,-options,-processing -source 11 -target 11 -classpath "$PLATFORM" -d "$WORK/classes" $(find java "$WORK/gen" -name '*.java')
 d8 --release --min-api 26 --lib "$PLATFORM" --output "$WORK/dex" $(find "$WORK/classes" -name '*.class')

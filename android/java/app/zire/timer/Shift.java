@@ -21,6 +21,11 @@ final class Shift {
     /** A saída precisa cair no mesmo dia. */
     private static final int LATEST_ENTRY = 24 * 60 - 1 - STAY;
 
+    /** Avisos de saída, em minutos antes dela; os mesmos do site (api/_lib/reminders.js). */
+    static final int[] REMINDERS = {10, 5, 2, 1, 0};
+    /** Um aviso de fim do turno mais atrasado que isto (em minutos) já não serve. */
+    static final int MAX_LATE = 30;
+
     enum Phase { BEFORE, OPEN, CLOSED, COUNTING, DONE }
 
     /** Dia da chegada, "AAAA-MM-DD" (vazio sem chegada). */
@@ -78,6 +83,10 @@ final class Shift {
         return minute > max ? Phase.CLOSED : Phase.OPEN;
     }
 
+    boolean sameExit(Shift other) {
+        return date.equals(other.date) && entry == other.entry && offset == other.offset;
+    }
+
     /** Hora do ponto da saída, ex.: "17:06". */
     String exitLabel() {
         return format(entry + STAY);
@@ -109,6 +118,22 @@ final class Shift {
                 : new Instant[] {deviceTime(today, min - LEAD, zone), deviceTime(today, max + 1, zone)};
         for (Instant change : changes) if (change.isAfter(now) && change.isBefore(next)) next = change;
         return next;
+    }
+
+    /** Instante do próximo aviso de saída (null sem chegada hoje ou depois da saída). */
+    Instant nextReminder(Instant now, ZoneId zone) {
+        if (!isToday(now, zone)) return null;
+        for (int minutes : REMINDERS) {
+            Instant at = exit(zone).minus(minutes, ChronoUnit.MINUTES);
+            if (at.isAfter(now)) return at;
+        }
+        return null;
+    }
+
+    /** Minutos até a saída, arredondados para cima (negativo depois dela); sem chegada hoje, Integer.MAX_VALUE. */
+    int minutesLeft(Instant now, ZoneId zone) {
+        if (!isToday(now, zone)) return Integer.MAX_VALUE;
+        return (int) Math.ceil(ChronoUnit.MILLIS.between(now, exit(zone)) / 60_000.0);
     }
 
     private int pontoMinute(Instant now, ZoneId zone) {

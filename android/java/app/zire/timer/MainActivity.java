@@ -1,13 +1,17 @@
 package app.zire.timer;
 
+import android.Manifest;
 import android.app.Activity;
 import android.appwidget.AppWidgetManager;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
@@ -29,6 +33,10 @@ import java.time.ZoneId;
 public final class MainActivity extends Activity {
     private static final int PICK_FILE = 1;
     private static final int SAVE_FILE = 2;
+    /** Pedido de permissão feito sozinho na primeira abertura. */
+    private static final int ASK_FIRST = 3;
+    /** Pedido feito pelo botão "Avisar na saída". */
+    private static final int ASK_BUTTON = 4;
 
     private WebView web;
     private View fullscreenView;
@@ -52,6 +60,8 @@ public final class MainActivity extends Activity {
         web.setWebChromeClient(new Chrome());
         setContentView(web);
         if (state == null || web.restoreState(state) == null) web.loadUrl(Config.APP_URL);
+        ShiftStore store = new ShiftStore(this);
+        if (store.remindersOn() && !ExitReminder.isAllowed(this) && store.shouldAskPermission()) askPermission(ASK_FIRST);
     }
 
     @Override
@@ -64,6 +74,7 @@ public final class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        remindersChanged(); // a permissão pode ter mudado nas configurações do Android
     }
 
     @Override
@@ -76,6 +87,34 @@ public final class MainActivity extends Activity {
     protected void onDestroy() {
         web.destroy();
         super.onDestroy();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        // Recusada de vez, o Android nem mostra a pergunta: só resta a tela de configurações.
+        if (request == ASK_BUTTON && !ExitReminder.isAllowed(this)
+                && !(Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS))) {
+            openNotificationSettings();
+        }
+        remindersChanged();
+    }
+
+    /** Até o Android 12 não há pergunta: as notificações só ficam bloqueadas pelas configurações. */
+    private void askPermission(int request) {
+        boolean canAsk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED;
+        if (canAsk) requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, request);
+        else if (request == ASK_BUTTON) openNotificationSettings();
+    }
+
+    private void openNotificationSettings() {
+        startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+    }
+
+    /** Refaz o agendamento e avisa a página (src/services/reminders.js). */
+    private void remindersChanged() {
+        ExitReminder.schedule(this);
+        web.evaluateJavascript("window.dispatchEvent(new Event('zire-reminders'))", null);
     }
 
     @Override
@@ -194,12 +233,41 @@ public final class MainActivity extends Activity {
         public void setShift(String date, String entry, String min, String max, int offset) {
             ShiftStore store = new ShiftStore(MainActivity.this);
             if (store.isPending()) return; // a página ainda vai ler a chegada do widget
+            Shift before = store.load();
+            Shift shift;
             try {
-                store.save(Shift.of(date, entry, min, max, offset), false);
+                shift = Shift.of(date, entry, min, max, offset);
             } catch (IllegalArgumentException e) {
                 return;
             }
+            store.save(shift, false);
+            if (!shift.sameExit(before)) ExitReminder.clear(MainActivity.this);
+            ExitReminder.schedule(MainActivity.this);
             TimerWidget.refresh(MainActivity.this);
+        }
+
+        /** Lembretes de saída: "on", "off" (desativados pela pessoa) ou "denied" (falta a permissão do Android). */
+        @JavascriptInterface
+        public String reminders() {
+            if (!new ShiftStore(MainActivity.this).remindersOn()) return "off";
+            return ExitReminder.isAllowed(MainActivity.this) ? "on" : "denied";
+        }
+
+        /** Liga ou desliga; se faltar a permissão, pede. A página recebe o evento "zire-reminders" no fim. */
+        @JavascriptInterface
+        public void setReminders(boolean on) {
+            runOnUiThread(() -> {
+                new ShiftStore(MainActivity.this).setReminders(on);
+                if (!on) ExitReminder.clear(MainActivity.this);
+                if (on && !ExitReminder.isAllowed(MainActivity.this)) askPermission(ASK_BUTTON);
+                else remindersChanged();
+            });
+        }
+
+        /** Versão instalada, ex.: "1.1.0". */
+        @JavascriptInterface
+        public String version() {
+            return Config.VERSION;
         }
 
         /** Pede ao sistema para colocar o widget na tela inicial. */

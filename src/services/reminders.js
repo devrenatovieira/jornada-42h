@@ -4,21 +4,26 @@
  *
  * O lembrete "vigente" fica no Cache Storage (lido pelo Service Worker): se a pessoa corrigir o horário,
  * avisos do agendamento antigo chegam com outro id e são descartados.
+ *
+ * No app Android não há Web Push: o próprio app agenda alarmes (ExitReminder.java) a partir do que syncWidget() envia.
  */
 import { calculateExit, exitDate, pontoTime } from '../core/calculations.js';
 import { getClockOffset } from '../database/settingsRepository.js';
+import { androidApp } from './widget.js';
 
 const PREF_KEY = 'j42h:reminders';
 const STATE_CACHE = 'zire-reminder-state';
 const STATE_URL = '/__reminder-state.json';
 
-/** @typedef {'unsupported' | 'ios-install' | 'denied' | 'off' | 'on'} ReminderStatus */
+/** @typedef {'unsupported' | 'app-update' | 'ios-install' | 'denied' | 'off' | 'on'} ReminderStatus */
 
 export const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 export const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || /** @type {any} */ (navigator).standalone === true;
 
 /** @returns {ReminderStatus} */
 export function reminderStatus() {
+  const app = androidApp();
+  if (app) return app.reminders ? app.reminders() : 'app-update';
   const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   if (!supported) return isIOS() && !isStandalone() ? 'ios-install' : 'unsupported';
   if (Notification.permission === 'denied') return 'denied';
@@ -61,6 +66,7 @@ async function saveState(state) {
  * @returns {Promise<ReminderStatus>}
  */
 export async function enableReminders() {
+  if (androidApp()) return setAppReminders(true);
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') return permission === 'denied' ? 'denied' : 'off';
   await getSubscription();
@@ -68,8 +74,18 @@ export async function enableReminders() {
   return 'on';
 }
 
+/** O app responde com o evento "zire-reminders", depois da pergunta de permissão. @param {boolean} on @returns {Promise<ReminderStatus>} */
+async function setAppReminders(on) {
+  await new Promise((resolve) => {
+    window.addEventListener('zire-reminders', resolve, { once: true });
+    androidApp()?.setReminders?.(on);
+  });
+  return reminderStatus();
+}
+
 /** Desliga: cancela a inscrição (avisos pendentes deixam de ser entregues). */
 export async function disableReminders() {
+  if (androidApp()) return void (await setAppReminders(false));
   localStorage.setItem(PREF_KEY, 'off');
   await saveState(null);
   const registration = await navigator.serviceWorker.ready;
@@ -102,6 +118,7 @@ async function schedule(entry, now) {
   const exit = pontoTime(-offset, exitDate(entry, pontoTime(offset, now.getTime())).getTime());
   const id = crypto.randomUUID();
   const exitAt = exit.toISOString(); // UTC; o texto exibido vai em exitLabel
+  if (androidApp()) return exit > now ? { exitLabel } : null;
   if (exit <= now) {
     await saveState({ id, exitAt }); // descarta avisos pendentes de um horário corrigido
     return null;
