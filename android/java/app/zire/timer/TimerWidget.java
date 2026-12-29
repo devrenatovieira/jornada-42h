@@ -17,13 +17,14 @@ import java.time.Instant;
 import java.time.ZoneId;
 
 /**
- * Widget do contador. Os segundos são animados pelo próprio Android (Chronometer), sem gastar bateria;
+ * Widget do contador. Os segundos são animados pelo próprio Android (Chronometer), só com a tela inicial visível;
  * o app só redesenha o círculo de tempos em tempos e quando o estado muda.
  */
 public final class TimerWidget extends AppWidgetProvider {
     private static final String ACTION_ARRIVED = "app.zire.timer.ARRIVED";
     private static final String ACTION_REFRESH = "app.zire.timer.REFRESH";
-    private static final long RING_REFRESH_MS = 5 * 60_000;
+    /** O arco anda menos de 10° neste intervalo; cada atualização acorda o processo do app. */
+    private static final long RING_REFRESH_MS = 15 * 60_000;
     /** Abaixo desta altura (dp) o widget vira uma faixa. */
     private static final int ROW_HEIGHT = 120;
 

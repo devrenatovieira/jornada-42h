@@ -108,3 +108,47 @@ test('widget: o APK só é oferecido no Android, e baixa pelo Service Worker sem
   expect(head).toBe('PK');
   await context.close();
 });
+
+test('app Android: sem animações contínuas nem vídeo em loop, para poupar bateria', async ({ page }) => {
+  await fakeApp(page, { arrival: '07:15', pending: true });
+  await openApp(page);
+  await expect(page.getByTestId('countdown')).toBeVisible();
+  const endless = () =>
+    page.evaluate(() =>
+      document
+        .getAnimations()
+        .filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations === Infinity)
+        .map((a) => /** @type {CSSAnimation} */ (a).animationName),
+    );
+  for (const weather of ['clear', 'storm']) {
+    await page.evaluate((kind) => { document.body.dataset.weather = kind; }, weather);
+    expect(await endless()).toEqual([]);
+  }
+  await page.locator('.ring').evaluate((ring) => ring.classList.add('is-final'));
+  expect(await endless()).toEqual([]);
+
+  const replayed = await page.locator('.display__logo').evaluate((video) => {
+    let plays = 0;
+    video.play = async () => { plays += 1; };
+    video.dispatchEvent(new Event('ended'));
+    return plays;
+  });
+  expect(replayed).toBe(0);
+});
+
+test('contador: parado com a tela oculta e certo ao voltar', async ({ page }) => {
+  await fakeApp(page, { arrival: '07:15', pending: true });
+  await openApp(page);
+  const time = page.locator('.ring__center strong');
+  const setVisibility = (state) =>
+    page.evaluate((value) => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => value });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, state);
+  await setVisibility('hidden');
+  const before = await time.textContent();
+  await page.clock.runFor(60_000);
+  await expect(time).toHaveText(before);
+  await setVisibility('visible');
+  await expect(time).not.toHaveText(before);
+});

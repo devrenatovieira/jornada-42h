@@ -5,11 +5,14 @@
 import { colorsAt, css, mix } from '../core/day-colors.js';
 import { daylight, isNight } from '../core/sun.js';
 import { fetchWeather } from '../services/weather.js';
+import { androidApp } from '../services/widget.js';
 
 /** @typedef {import('../core/day-colors.js').Rgb} Rgb */
 /** @typedef {import('../services/weather.js').Weather} Weather */
 
 const WEATHER_REFRESH_MS = 3 * 60_000;
+/** No app Android, menos uso da rede: poupa bateria. */
+const WEATHER_REFRESH_APP_MS = 15 * 60_000;
 /** Sem resposta por mais tempo que isto, o tema volta a ser só o da hora. */
 const WEATHER_STALE_MS = 30 * 60_000;
 
@@ -46,6 +49,7 @@ export const weatherLabel = () => (weather ? [weather.temp === null ? '' : `${we
 
 /** Liga o fundo; roda enquanto o app estiver aberto. */
 export function startSky() {
+  const refreshMs = androidApp() ? WEATHER_REFRESH_APP_MS : WEATHER_REFRESH_MS;
   let updatedAt = 0;
   let requestedAt = 0;
 
@@ -81,7 +85,7 @@ export function startSky() {
   function update() {
     if (document.visibilityState !== 'visible') return;
     paint();
-    if (Date.now() - requestedAt >= WEATHER_REFRESH_MS) void refresh();
+    if (Date.now() - requestedAt >= refreshMs) void refresh();
   }
   update();
   setInterval(update, 30_000);

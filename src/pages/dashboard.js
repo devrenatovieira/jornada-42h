@@ -342,13 +342,18 @@ export async function renderDashboard(container, mode = 'home') {
     void persist(); // ação explícita: salva na hora (volta ao topo como consulta de hoje)
   });
 
-  const countdown = window.setInterval(() => {
+  // Com a tela oculta não há o que desenhar; ao voltar, atualiza na hora.
+  const update = () => {
+    if (document.visibilityState !== 'visible') return;
     tickClock();
     tick();
-  }, 1000);
+  };
+  const countdown = window.setInterval(update, 1000);
+  document.addEventListener('visibilitychange', update);
   // Ao sair da página, para o timer e salva a consulta pendente.
   return () => {
     clearInterval(countdown);
+    document.removeEventListener('visibilitychange', update);
     unbindFullscreen();
     window.removeEventListener('online', resumeReminders);
     void persist();

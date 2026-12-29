@@ -3106,6 +3106,18 @@ body.is-home .home--phone .ring {
   }
 }
 
+/* App Android: cenário parado. Animação infinita redesenha a tela até 120 vezes por segundo e consome a bateria. */
+.is-eco :is(.sky, .window) * {
+  animation-play-state: paused !important;
+}
+.is-eco .ring::before,
+.is-eco .display__now {
+  animation: none !important;
+}
+.is-eco .sky {
+  transition: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     animation: none !important;

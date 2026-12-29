@@ -1,5 +1,6 @@
 /** Partes visuais compartilhadas pelo Início e pelo painel: vídeo da marca, relógio, aviso de entrada e logos. */
 import { icon } from './dom.js';
+import { androidApp } from '../services/widget.js';
 import { weatherLabel } from './sky.js';
 
 /** Os primeiros quadros do vídeo do Zire são um flash branco: o loop recomeça depois dele. */
@@ -15,10 +16,11 @@ export const brandVideo = () => `
   <video class="display__logo" src="./assets/brand/zire.mp4#t=${VIDEO_START}" autoplay muted playsinline preload="auto"
     aria-hidden="true" disablepictureinpicture disableremoteplayback></video>`;
 
-/** Mantém o vídeo em loop, sem o flash inicial. @param {HTMLElement} root */
+/** Mantém o vídeo em loop, sem o flash inicial; no app Android toca uma vez só, para poupar bateria. @param {HTMLElement} root */
 export function startBrandVideo(root) {
   const video = /** @type {HTMLVideoElement} */ (root.querySelector('.display__logo'));
   video.addEventListener('ended', () => {
+    if (androidApp()) return;
     video.currentTime = VIDEO_START;
     void video.play().catch(() => {});
   });

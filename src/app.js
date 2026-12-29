@@ -4,7 +4,7 @@ import { getBackground, getTheme } from './database/settingsRepository.js';
 import { createRouter } from './router.js';
 import { applyBackground } from './services/background.js';
 import { applyTheme, updateBarColor } from './services/theme.js';
-import { importArrival, startWidgetSync } from './services/widget.js';
+import { androidApp, importArrival, startWidgetSync } from './services/widget.js';
 import { icon, escapeHtml } from './ui/dom.js';
 import { renderDashboard } from './pages/dashboard.js';
 import { renderTable } from './pages/table.js';
@@ -69,6 +69,8 @@ function registerServiceWorker() {
 }
 
 async function main() {
+  // No app Android o cenário fica parado (.is-eco no app.css): redesenhar a tela sem parar gasta muita bateria.
+  document.documentElement.classList.toggle('is-eco', Boolean(androidApp()));
   renderNav();
   setupModeChoice();
   startSky();
